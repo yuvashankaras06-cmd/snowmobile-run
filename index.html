@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071622">
+    <meta name="description" content="Race into the arctic night in Snowmobile Run.">
+    <title>Snowmobile Run — Arctic Circuit</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="game-shell" id="game-shell">
+      <section class="game-stage" aria-label="Snowmobile Run game">
+        <canvas id="game-canvas" aria-label="Snowmobile game. Steer with arrow keys or A and D. Accelerate with up or W, brake with down or S.">
+          Your browser does not support HTML canvas.
+        </canvas>
+        <div class="scene-vignette" aria-hidden="true"></div>
+        <div class="aurora-glow aurora-glow-one" aria-hidden="true"></div>
+        <div class="aurora-glow aurora-glow-two" aria-hidden="true"></div>
+
+        <header class="topbar">
+          <a class="brand" href="./" aria-label="Snowmobile Run home">
+            <span class="brand-mark" aria-hidden="true">✳</span>
+            <span class="brand-name">SNOWMOBILE <strong>RUN</strong></span>
+          </a>
+          <div class="topbar-right">
+            <span class="circuit-label"><span class="live-dot"></span> <span id="circuit-name">ARCTIC CIRCUIT</span> <b id="circuit-number">01</b></span>
+            <button class="icon-button audio-button" id="audio-toggle" type="button" aria-label="Mute game audio" aria-pressed="true" title="Audio on">♫</button>
+            <button class="icon-button" type="button" data-panel="settings" aria-label="Open settings" title="Settings">⚙</button>
+          </div>
+        </header>
+
+        <section class="menu-screen" id="menu-screen" aria-labelledby="menu-title">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-line"></span> THE WILDERNESS IS CALLING</p>
+            <h1 id="menu-title">SNOWMOBILE<br><span>RUN</span><span class="title-period">.</span></h1>
+            <p class="hero-description">CHASE THE NORTHERN LIGHTS.<br>One rider. One frozen forest.</p>
+            <button class="play-button" id="play-button" type="button">
+              <span class="play-icon" aria-hidden="true">▶</span>
+              <span>START YOUR RUN<small>THE TRAIL IS YOURS</small></span>
+              <span class="play-arrow" aria-hidden="true">↗</span>
+            </button>
+            <nav class="menu-links" aria-label="Main menu">
+              <button type="button" data-panel="how-to-play"><span class="menu-link-icon">⌁</span> HOW TO PLAY</button>
+              <button type="button" id="level-two-button" disabled aria-label="Level 2 locked. Complete Level 1 to unlock the Frozen Lake."><span class="menu-link-icon">Ⅱ</span><span id="level-two-label">LEVEL 2 · LOCKED</span></button>
+              <button type="button" data-panel="leaderboard"><span class="menu-link-icon">◇</span> LEADERBOARD</button>
+              <button type="button" data-panel="settings"><span class="menu-link-icon">⚙</span> SETTINGS</button>
+              <button type="button" data-panel="quit"><span class="menu-link-icon">↗</span> QUIT</button>
+            </nav>
+          </div>
+          <div class="hero-stats" aria-label="Personal best">
+            <span class="stat-label">YOUR BEST RUN</span>
+            <strong id="menu-best">0000</strong>
+            <span class="stat-unit">METERS</span>
+          </div>
+          <p class="hero-caption"><span></span> NORTH OF EVERYWHERE <i>•</i> 68° 26' N</p>
+        </section>
+
+        <section class="game-hud" id="game-hud" aria-label="Game score" hidden>
+          <div class="hud-score">
+            <span class="score-label">SCORE</span>
+            <strong class="score-value" id="score">0000</strong>
+            <span class="score-unit">METERS</span>
+            <div class="hud-run-details" aria-label="Race time and coin rewards">
+              <span><small>TIME</small><strong id="run-time">00:00</strong></span>
+              <span><small>COINS</small><strong><span id="coin-count">00</span><small> · +<span id="coin-bonus">000</span></small></strong></span>
+            </div>
+          </div>
+          <div class="hud-speed">
+            <span class="score-label">SPEED</span>
+            <strong class="speed-value"><span id="speed">030</span><small>%</small></strong>
+            <span class="score-unit">TRAIL PACE</span>
+          </div>
+          <div class="hud-traction">
+            <span class="score-label">TRACTION</span>
+            <div class="traction-meter" id="traction-meter" role="meter" aria-label="Packed snow traction" aria-valuemin="0" aria-valuemax="100" aria-valuenow="88">
+              <span class="traction-fill" id="traction-fill"></span>
+            </div>
+            <strong class="traction-label" id="traction-label">PACKED SNOW</strong>
+          </div>
+          <div class="hud-actions">
+            <span class="best-pill">BEST <strong id="best-score">0000</strong></span>
+            <button class="back-button" id="pause-button" type="button" aria-label="Pause game">Ⅱ <span>PAUSE</span></button>
+          </div>
+        </section>
+
+        <section class="countdown-screen" id="countdown-screen" aria-live="assertive" aria-label="Race countdown" hidden>
+          <span>RACE STARTS IN</span>
+          <strong id="countdown-number">3</strong>
+          <small>GET READY</small>
+        </section>
+
+        <section class="pause-screen" id="pause-screen" aria-labelledby="pause-title" hidden>
+          <div class="pause-card">
+            <p class="eyebrow">TAKE A BREATHER</p>
+            <h2 id="pause-title">PAUSED<span>.</span></h2>
+            <p class="pause-copy">The trail will be right here when you're ready.</p>
+            <div class="pause-actions">
+              <button class="play-button compact" id="resume-button" type="button"><span class="play-icon" aria-hidden="true">▶</span><span>RESUME RIDE</span><span class="play-arrow" aria-hidden="true">↗</span></button>
+              <button class="pause-action" id="restart-button" type="button">RESTART LEVEL</button>
+              <button class="pause-action" id="pause-how-to-play-button" type="button">HOW TO PLAY</button>
+              <button class="pause-action" id="pause-settings-button" type="button">SETTINGS</button>
+              <button class="pause-action" id="pause-menu-button" type="button">RETURN TO MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="level-status" id="level-status" aria-label="Course tutorial and progress" hidden>
+          <div class="level-status-heading">
+            <strong id="tutorial-step" aria-live="polite">STEP 1 · SINGLE OBSTACLES</strong>
+            <span id="level-name">LEVEL 1 · SNOW FOREST</span>
+          </div>
+          <p id="tutorial-copy" aria-live="polite">One obstacle at a time. Steer smoothly and ease off on icy snow.</p>
+          <div class="level-progress" id="level-progress" role="progressbar" aria-label="Level 1 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="level-progress-fill"></span>
+          </div>
+        </section>
+
+        <section class="game-over-screen" id="game-over-screen" aria-live="polite" hidden>
+          <p class="eyebrow" id="result-eyebrow">THE WILD ALWAYS WINS</p>
+          <h2><span id="result-title">RUN COMPLETE</span><span>.</span></h2>
+          <p>You rode <strong id="final-score">0000</strong> meters. <span id="result-suffix">One collision ended the run.</span> <span class="final-reward"><strong id="final-coins">0</strong> coins · <strong id="final-bonus">0</strong> bonus points</span></p>
+          <div class="game-over-actions">
+            <button class="play-button compact" id="retry-button" type="button"><span class="play-icon" aria-hidden="true">▶</span><span id="retry-label">RIDE AGAIN</span><span class="play-arrow" aria-hidden="true">↗</span></button>
+            <button class="play-button compact next-level-button" id="next-level-button" type="button" hidden><span class="play-icon" aria-hidden="true">▶</span><span>RIDE FROZEN LAKE</span><span class="play-arrow" aria-hidden="true">↗</span></button>
+            <button class="text-button" id="game-over-menu-button" type="button">BACK TO MAIN MENU</button>
+          </div>
+        </section>
+
+        <div class="touch-controls" aria-label="Touch controls">
+          <div class="control-cluster steering-controls" aria-label="Steering">
+            <button type="button" class="steer-button" data-steer="left" aria-label="Steer left">←</button>
+            <button type="button" class="steer-button" data-steer="right" aria-label="Steer right">→</button>
+          </div>
+          <div class="control-cluster speed-controls" aria-label="Speed controls">
+            <button type="button" class="drive-button brake-button" data-drive="brake" aria-label="Brake">BRAKE</button>
+            <button type="button" class="drive-button accelerate-button" data-drive="accelerate" aria-label="Accelerate">GO</button>
+          </div>
+        </div>
+
+        <footer class="bottombar">
+          <span>BUILT FOR THE LONG WAY HOME</span>
+          <span class="footer-center"><span></span> RIDE SAFE OUT THERE <span></span></span>
+          <span>SNOWMOBILE RUN <b>© 2026</b></span>
+        </footer>
+      </section>
+
+      <dialog class="panel-dialog" id="panel-dialog" aria-labelledby="dialog-title">
+        <form method="dialog" class="dialog-close-form">
+          <button class="dialog-close" aria-label="Close dialog" value="close">×</button>
+        </form>
+        <div class="dialog-content" id="dialog-content"></div>
+      </dialog>
+    </main>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
