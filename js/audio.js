@@ -344,7 +344,7 @@ export class AudioEngine {
       this.playTone(note, 0.32, 0.12, "triangle", note * 1.004, this.effectsGain, now + index * 0.09);
     });
   }
-
+// Plays the victory sound when the player completes the game.
   playVictory() {
     if (!this.context || !this.effectsEnabled || this.effectsVolume === 0 || this.muted) return;
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
