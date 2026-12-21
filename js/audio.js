@@ -117,7 +117,7 @@ export class AudioEngine {
     this.musicGain.gain.setTargetAtTime(this.musicEnabled ? this.musicVolume : 0, now, 0.12);
     this.effectsGain.gain.setTargetAtTime(this.effectsEnabled ? this.effectsVolume : 0, now, 0.07);
   }
-
+// Starts the background music during gameplay.
   startMusic() {
     if (!this.context || !this.musicEnabled || this.musicVolume === 0 || this.muted) return;
     if (this.musicTimer !== null) return;
