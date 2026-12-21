@@ -31,7 +31,7 @@ export const LEVEL_ONE_SURFACES = [
   { distance: 42, lane: 0, widthRatio: 0.82, type: "ice", grip: 0.28 },
   { distance: 126, lane: 0, widthRatio: 0.72, type: "powder", grip: 0.58 },
 ];
-
+// Defines the coin positions in the first racing level.
 export const LEVEL_ONE_COINS = [
   { distance: 12, lane: 0.36 },
   { distance: 64, lane: 0.64 },
