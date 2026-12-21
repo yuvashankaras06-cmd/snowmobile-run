@@ -54,7 +54,7 @@ export const LEVEL_TWO_SURFACES = [
   { distance: 324, lane: -0.38, widthRatio: 0.68, type: "ice", grip: 0.2 },
   { distance: 360, lane: 0, widthRatio: 0.9, type: "ice", grip: 0.23 },
 ];
-
+// Defines the coin positions in the second racing level.
 export const LEVEL_TWO_COINS = [
   { distance: 40, lane: 0.7 },
   { distance: 68, lane: -0.7 },
