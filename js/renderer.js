@@ -659,7 +659,7 @@ export class Renderer {
       context.fillText("FINISH", width * 0.5, y - poleHeight - 4);
     }
   }
-
+// Draws obstacles on the racing track.
   drawObstacle(context, obstacle) {
     if (obstacle.y < this.height * 0.5 || obstacle.y > this.height + 40) return;
     const scale = obstacle.scale || 1;
