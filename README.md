@@ -48,5 +48,15 @@ Developed as part of the GAMEHUB assignment.
 - JavaScript game logic developed
 - Two game levels implemented
 - Testing and debugging
+## Browser Compatibility
+
+The game is designed to run in modern web browsers,
+including Google Chrome, Microsoft Edge and Firefox.
+
+## Project Status
+
+The Snowmobile Run game includes two playable levels,
+player controls, obstacles, scoring and game states.
+
 
 
