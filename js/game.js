@@ -449,6 +449,8 @@ export class Game {
     }
     return activeSurface;
   }
+  // Updates the snow spray effect during gameplay.
+function updateSnowspray() {
 
   updateSnowSpray(deltaSeconds, height, emit = true) {
     if (emit) {
