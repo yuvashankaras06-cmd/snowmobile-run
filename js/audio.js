@@ -354,7 +354,7 @@ export class AudioEngine {
     });
     this.stopEngine();
   }
-
+// Plays the game over sound when the player loses.
   playGameOver() {
     if (!this.context || !this.effectsEnabled || this.effectsVolume === 0 || this.muted) return;
     const now = this.context.currentTime;
