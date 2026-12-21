@@ -318,7 +318,7 @@ export class AudioEngine {
     if (!this.context || !this.engineGain) return;
     this.engineGain.gain.setTargetAtTime(0.0001, this.context.currentTime, 0.09);
   }
-
+// Plays a sound effect when the snowmobile collides with an obstacle.
   playCollision() {
     if (!this.context || !this.effectsEnabled || this.effectsVolume === 0 || this.muted) return;
     const context = this.context;
