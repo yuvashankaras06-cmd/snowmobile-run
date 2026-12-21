@@ -35,7 +35,7 @@ export class AudioEngine {
     this.lastEngineSpeed = 0;
     this.unavailable = false;
   }
-
+// Keeps audio volume within the allowed range.
   clampVolume(volume) {
     return Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0));
   }
