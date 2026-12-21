@@ -41,7 +41,7 @@ export const LEVEL_TWO_OBSTACLES = pairs.flatMap((pair, index) => {
     },
   ];
 });
-
+// Defines the surface conditions for the second racing level.
 export const LEVEL_TWO_SURFACES = [
   { distance: 38, lane: 0, widthRatio: 0.82, type: "ice", grip: 0.23 },
   { distance: 72, lane: 0.42, widthRatio: 0.64, type: "ice", grip: 0.28 },
