@@ -28,7 +28,7 @@ export class Renderer {
     this.canvas.height = Math.round(this.height * this.pixelRatio);
     this.context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
   }
-
+// Draws the main game scene on the canvas.
   draw({ player, obstacles, coins = [], surfacePatches = [], snowSpray = [], finishY = null, elapsed, running, menu = false, level = 1, accelerating = false }) {
     const context = this.context;
     const { width, height } = this;
