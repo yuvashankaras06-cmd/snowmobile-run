@@ -131,7 +131,7 @@ export class Renderer {
     context.arc(x - radius * 0.08, y + radius * 0.49, radius * 0.08, 0, Math.PI * 2);
     context.fill();
   }
-
+// Draws the aurora lights in the snowy game background.
   drawAurora(context, width, height, elapsed) {
     context.save();
     context.globalCompositeOperation = "screen";
