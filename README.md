@@ -66,5 +66,6 @@ player controls, obstacles, scoring and game states.
 - Spacebar: Pause or perform the assigned action
 ## Game Controls
 Use the keyboard controls to steer and manage the snowmobile during the race.
-
+## Objective
+Complete both levels by navigating through obstacles, managing traction, and reaching the finish line.
 
