@@ -73,7 +73,7 @@ update() {
     this.brakeAmount += ((braking ? 1 : 0) - this.brakeAmount) * (1 - Math.exp(-9 * deltaSeconds));
     this.boundaryContact *= 1 - Math.exp(-9 * deltaSeconds);
   }
-
+// Returns the polygon used to detect collisions with obstacles.
   getCollisionPolygon() {
     const angle = this.lean * 0.18 + Math.max(-0.12, Math.min(0.12, this.velocityX * 0.00012));
     const cos = Math.cos(angle);
