@@ -68,4 +68,9 @@ player controls, obstacles, scoring and game states.
 Use the keyboard controls to steer and manage the snowmobile during the race.
 ## Objective
 Complete both levels by navigating through obstacles, managing traction, and reaching the finish line.
-
+## Features
+- Two playable racing levels
+- Snowmobile traction management
+- Obstacles and hazards
+- Score and timer display
+- Restart option
