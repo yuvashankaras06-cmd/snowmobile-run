@@ -17,7 +17,7 @@ const pairs = [
   { distance: 362, left: "snowpile", right: "log", leftPhase: 1.3, rightPhase: 3.6 },
   { distance: 390, left: "barrier", right: "log", leftPhase: 0.4, rightPhase: 2.6 },
 ];
-
+// Defines the obstacles in the second racing level.
 export const LEVEL_TWO_OBSTACLES = pairs.flatMap((pair, index) => {
   const leftIsOuter = index % 2 === 0;
   const leftLane = leftIsOuter ? -0.7 : 0;
