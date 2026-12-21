@@ -3,7 +3,7 @@ const MELODY = [
   659.25, 0, 523.25, 0, 587.33, 0, 783.99, 0,
 ];
 const BASS_ROOTS = [110, 130.81, 146.83, 98];
-
+// Manages background music and sound effects for the game.
 export class AudioEngine {
   constructor({
     musicEnabled = true,
