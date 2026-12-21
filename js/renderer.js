@@ -1,5 +1,5 @@
 import { getSurfacePatchGeometry, getTrackBounds } from "./track.js";
-
+// Handles drawing and displaying game elements on the canvas.
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
