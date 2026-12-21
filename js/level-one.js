@@ -25,7 +25,8 @@ export const LEVEL_ONE_OBSTACLES = [
   { distance: 326, lane: -0.55, type: "fence" },
   { distance: 326, lane: 0.18, type: "rock" },
 ];
-
+// Defines the obstacles in the first racing level.
+export const levelOneObstacles
 export const LEVEL_ONE_SURFACES = [
   { distance: 42, lane: 0, widthRatio: 0.82, type: "ice", grip: 0.28 },
   { distance: 126, lane: 0, widthRatio: 0.72, type: "powder", grip: 0.58 },
