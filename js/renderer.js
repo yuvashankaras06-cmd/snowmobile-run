@@ -858,7 +858,7 @@ export class Renderer {
     context.fill();
     context.restore();
   }
-
+// Draws the snowmobile player on the canvas.
   drawPlayer(context, player, elapsed, running, menu, accelerating = false) {
     context.save();
     context.translate(player.x, player.y);
