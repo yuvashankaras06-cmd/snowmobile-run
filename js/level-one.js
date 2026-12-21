@@ -1,7 +1,8 @@
 export const LEVEL_ONE_DISTANCE = 360;
 export const LEVEL_ONE_STEP_TWO_START = 164;
 export const SCORE_PER_SPEED_UNIT = 0.035;
-
+// Defines the obstacles in the first racing level.
+export const levelOneObstacles
 export const LEVEL_ONE_OBSTACLES = [
   { distance: 22, lane: -0.28, type: "rock" },
   { distance: 48, lane: 0.28, type: "crate" },
