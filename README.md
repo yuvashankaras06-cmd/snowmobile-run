@@ -64,6 +64,7 @@ player controls, obstacles, scoring and game states.
 - Arrow Left: Steer left
 - Arrow Right: Steer right
 - Spacebar: Pause or perform the assigned action
-
+## Game Controls
+Use the keyboard controls to steer and manage the snowmobile during the race.
 
 
