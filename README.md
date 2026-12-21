@@ -57,6 +57,13 @@ including Google Chrome, Microsoft Edge and Firefox.
 
 The Snowmobile Run game includes two playable levels,
 player controls, obstacles, scoring and game states.
+## Control Instructions
+
+- Arrow Up: Accelerate
+- Arrow Down: Slow down
+- Arrow Left: Steer left
+- Arrow Right: Steer right
+- Spacebar: Pause or perform the assigned action
 
 
 
