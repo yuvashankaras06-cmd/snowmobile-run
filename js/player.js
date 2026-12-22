@@ -27,7 +27,7 @@ export class Player {
     this.boundaryContact = 0;
   }
 // Updates the snowmobile player's position and movement.
-update() {
+
   update(direction, accelerating, braking, targetTraction, deltaSeconds, width, height) {
     const minSpeed = 110;
     const cruiseSpeed = 270;
