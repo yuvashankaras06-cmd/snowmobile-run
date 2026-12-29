@@ -23,7 +23,7 @@
   const courseLength = 5200;
   const maxSpeed = 360;
   const riders = [
-    { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100 },
+    { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, lean: 0 },
     { name: "NOVA", color: "#f6d34a", x: -.22, progress: 0, speed: 0, boost: 0 },
     { name: "FROST", color: "#59bfff", x: .21, progress: 0, speed: 0, boost: 0 },
     { name: "ACE", color: "#bb8bff", x: .43, progress: 0, speed: 0, boost: 0 },
@@ -69,6 +69,8 @@
       rider.speed = 0;
       rider.x = [0, -.22, .21, .43][index];
       rider.boost = index === 0 ? 100 : 0;
+      rider.steering = 0;
+      rider.lean = 0;
     });
     for (let i = 0; i < 38; i++) {
       obstacles.push({
@@ -625,7 +627,7 @@
         : road.center + rider.x * road.width * .43;
       const y = rider.player ? height * .79 : road.y - 9 * road.t;
       const scale = rider.player ? clamp(width / 1000, .72, 1.12) : clamp(.22 + road.t * .75, .24, .86);
-      const lean = rider.player ? (keys.has("ArrowLeft") || keys.has("a") ? -.16 : 0) + (keys.has("ArrowRight") || keys.has("d") ? .16 : 0) : 0;
+      const lean = rider.player ? rider.lean : 0;
       drawSnowmobile(x, y, scale, rider.color, lean, rider.player);
       if (!rider.player && road.t > .23) {
         ctx.fillStyle = "rgba(17,45,56,.7)";
@@ -645,10 +647,9 @@
     const accelerating = keys.has("ArrowUp") || keys.has("w") || keys.has("W");
     const braking = keys.has("ArrowDown") || keys.has("s") || keys.has("S");
     const boosting = keys.has(" ") && player.boost > 0;
-    const curve = trackCurve(player.progress);
-
-    player.speed += (accelerating ? 160 : 87) * dt;
-    if (braking) player.speed -= 220 * dt;
+    player.speed += (accelerating ? 190 : 0) * dt;
+    if (!accelerating) player.speed -= (20 + player.speed * .09) * dt;
+    if (braking) player.speed -= (260 + player.speed * .24) * dt;
     if (boosting) {
       player.speed += 155 * dt;
       player.boost = Math.max(0, player.boost - 35 * dt);
@@ -656,8 +657,11 @@
       player.boost = Math.min(100, player.boost + 7 * dt);
     }
     player.speed = clamp(player.speed, 0, maxSpeed + (boosting ? 90 : 0));
-    player.x += ((right ? 1 : 0) - (left ? 1 : 0)) * dt * (1.15 + player.speed / 260);
+    const steeringInput = (right ? 1 : 0) - (left ? 1 : 0);
+    player.steering += (steeringInput - player.steering) * Math.min(1, dt * (steeringInput ? 7 : 4));
+    player.x += player.steering * (.48 + player.speed / 430) * dt;
     player.x = clamp(player.x, -.95, .95);
+    player.lean += (player.steering * .22 - player.lean) * Math.min(1, dt * 8);
     player.progress += player.speed * dt;
     cameraProgress = player.progress;
     roadOffset += player.speed * dt;
@@ -783,7 +787,14 @@
 
   document.querySelectorAll("[data-control]").forEach((button) => {
     const control = button.dataset.control;
-    const key = control === "left" ? "ArrowLeft" : control === "right" ? "ArrowRight" : " ";
+    const controlKeys = {
+      left: "ArrowLeft",
+      right: "ArrowRight",
+      accelerate: "ArrowUp",
+      brake: "ArrowDown",
+      boost: " ",
+    };
+    const key = controlKeys[control];
     const press = (event) => {
       event.preventDefault();
       if (gameState !== "racing" && control === "boost") start();
