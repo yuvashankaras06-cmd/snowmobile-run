@@ -31,6 +31,7 @@
     levelCompleteScore: document.getElementById("levelCompleteScore"),
     levelCompleteCopy: document.getElementById("levelCompleteCopy"),
     finishPanel: document.getElementById("finishPanel"),
+    finishKicker: document.getElementById("finishKicker"),
     finishTitle: document.getElementById("finishTitle"),
     finishCopy: document.getElementById("finishCopy"),
   };
@@ -108,6 +109,7 @@
       starCount: 25,
     },
   ];
+  const totalTargetsRequired = levels.reduce((total, level) => total + level.targets.length, 0);
   let levelIndex = 0;
   let courseLength = levels[0].courseLength;
   let raceTimeLimit = levels[0].timeLimit;
@@ -140,6 +142,7 @@
   let score = 0;
   let checkpointsReached = 0;
   let targetsCollected = 0;
+  let targetsCollectedTotal = 0;
 
   const rand = (min, max) => min + Math.random() * (max - min);
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -203,7 +206,10 @@
     levels[levelIndex].targets.forEach((target) => {
       targets.push({ ...target, points: 250, collected: false, missed: false });
     });
-    if (!preserveScore) score = 0;
+    if (!preserveScore) {
+      score = 0;
+      targetsCollectedTotal = 0;
+    }
     ui.score.textContent = String(score).padStart(5, "0");
     obstacles.length = 0;
     riders.forEach((rider, index) => {
@@ -246,6 +252,8 @@
     ui.startPanel.classList.add("is-hidden");
     ui.levelCompletePanel.hidden = true;
     ui.finishPanel.hidden = true;
+    ui.finishPanel.classList.remove("is-victory");
+    ui.finishKicker.textContent = "RUN COMPLETE";
     gameShell.classList.remove("is-ready");
     gameState = "racing";
     ui.message.textContent = "FIND YOUR LINE";
@@ -1277,6 +1285,7 @@
       if (Math.abs(diff) < catchDepth && Math.abs(playerOffset - targetOffset) < catchWidth) {
         target.collected = true;
         targetsCollected++;
+        targetsCollectedTotal++;
         setTargetIndicator(index, "collected");
         score += target.points;
         ui.score.textContent = String(score).padStart(5, "0");
@@ -1338,17 +1347,23 @@
       gameState = "levelComplete";
       ui.levelCompleteKicker.textContent = `LEVEL ${String(levelIndex + 1).padStart(2, "0")} COMPLETE`;
       ui.levelCompleteScore.textContent = String(score).padStart(5, "0");
-      ui.levelCompleteCopy.textContent = `Course cleared in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left. Targets: ${targetsCollected}/${targets.length}; score: ${score}. The glacier awaits.`;
+      ui.levelCompleteCopy.textContent = `Course cleared in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left. Targets: ${targetsCollected}/${targets.length} this level (${targetsCollectedTotal}/${totalTargetsRequired} overall); score: ${score}. The glacier awaits.`;
       ui.levelCompletePanel.hidden = false;
       ui.message.textContent = "LEVEL COMPLETE";
       return;
     }
 
     gameState = "finished";
-    const title = position === 1 ? "FIRST PLACE." : `${position}${position === 2 ? "ND" : position === 3 ? "RD" : "TH"} PLACE.`;
-    ui.finishTitle.textContent = title;
+    const allObjectivesComplete = targetsCollectedTotal === totalTargetsRequired;
+    ui.finishPanel.classList.toggle("is-victory", allObjectivesComplete);
+    ui.finishKicker.textContent = allObjectivesComplete ? "CAMPAIGN COMPLETE" : "OBJECTIVES INCOMPLETE";
+    ui.finishTitle.textContent = allObjectivesComplete
+      ? "VICTORY!"
+      : position === 1
+        ? "OBJECTIVES INCOMPLETE."
+        : `${position}${position === 2 ? "ND" : position === 3 ? "RD" : "TH"} PLACE.`;
     const progressPercent = Math.floor(clamp((riders[0].progress / courseLength) * 100, 0, 100));
-    ui.finishCopy.textContent = `You finished at ${progressPercent}% with ${targetsCollected}/${targets.length} targets, ${score} points, and ${formatTime(timeRemaining)} remaining. ${position === 1 ? "The mountain knows your name." : "There's always another run."}`;
+    ui.finishCopy.textContent = `Campaign targets: ${targetsCollectedTotal}/${totalTargetsRequired}. Final course progress: ${progressPercent}%. Score: ${score}. Time remaining: ${formatTime(timeRemaining)}.${allObjectivesComplete ? " The mountain knows your name." : " Race again to complete every objective."}`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "FINISH LINE";
   }
@@ -1356,8 +1371,10 @@
   function timeOutRace() {
     gameState = "finished";
     ui.finishTitle.textContent = "TIME EXPIRED.";
+    ui.finishKicker.textContent = "TIME EXPIRED";
+    ui.finishPanel.classList.remove("is-victory");
     const progressPercent = Math.floor(clamp((riders[0].progress / courseLength) * 100, 0, 100));
-    ui.finishCopy.textContent = `You reached ${progressPercent}%, collected ${targetsCollected}/${targets.length} targets, and scored ${score} points with ${formatTime(timeRemaining)} remaining. Collect stars and avoid collisions to finish in time.`;
+    ui.finishCopy.textContent = `You reached ${progressPercent}%, completed ${targetsCollectedTotal}/${totalTargetsRequired} target objectives, and scored ${score} points with ${formatTime(timeRemaining)} remaining. Collect stars and avoid collisions to finish in time.`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "TIME EXPIRED";
   }

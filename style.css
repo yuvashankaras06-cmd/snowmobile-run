@@ -384,6 +384,12 @@ kbd {
 .finish-panel h2 { font-size: clamp(48px, 8vw, 76px); }
 .finish-panel > p { margin: 18px auto 22px; }
 .finish-panel .primary-button { justify-content: center; }
+.finish-panel.is-victory {
+  border-color: rgba(117, 240, 209, .7);
+  box-shadow: 0 0 44px rgba(117, 240, 209, .2), 0 24px 80px rgba(0, 0, 0, .45);
+}
+.finish-panel.is-victory .panel-kicker,
+.finish-panel.is-victory h2 { color: #a6ffe9; }
 .level-complete-panel .primary-button { min-width: 240px; }
 .completion-score {
   display: grid;
