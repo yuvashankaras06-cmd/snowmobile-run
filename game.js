@@ -35,6 +35,10 @@
     finishKicker: document.getElementById("finishKicker"),
     finishTitle: document.getElementById("finishTitle"),
     finishCopy: document.getElementById("finishCopy"),
+    pauseButton: document.getElementById("pauseButton"),
+    resumeButton: document.getElementById("resumeButton"),
+    restartRaceButton: document.getElementById("restartRaceButton"),
+    pauseOverlay: document.getElementById("pauseOverlay"),
   };
 
   const keys = new Set();
@@ -173,6 +177,13 @@
     indicator.setAttribute("aria-label", `Target ${index + 1} ${status}`);
   }
 
+  function updateRaceControls() {
+    ui.pauseButton.hidden = gameState !== "racing";
+    ui.resumeButton.hidden = gameState !== "paused";
+    ui.restartRaceButton.hidden = gameState === "ready";
+    ui.pauseOverlay.hidden = gameState !== "paused";
+  }
+
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
@@ -187,6 +198,7 @@
   }
 
   function reset(preserveCampaign = false) {
+    keys.clear();
     elapsed = 0;
     timeRemaining = raceTimeLimit;
     ui.timer.textContent = formatTime(timeRemaining);
@@ -201,6 +213,14 @@
     ui.lapProgress.parentElement.setAttribute("aria-valuenow", "0");
     ui.lapProgress.style.width = "0%";
     ui.lapPercent.textContent = "0%";
+    ui.position.innerHTML = "1<small>ST</small>";
+    ui.speed.textContent = "00";
+    ui.speedProgress.style.width = "0%";
+    ui.boostProgress.style.width = "100%";
+    ui.traction.textContent = "100%";
+    ui.tractionProgress.style.width = "100%";
+    ui.tractionProgress.classList.remove("is-low");
+    ui.surfaceLabel.textContent = "POWDER · HIGH GRIP";
     stars.length = 0;
     targets.length = 0;
     targetsCollected = 0;
@@ -264,6 +284,7 @@
     gameShell.classList.remove("is-ready");
     gameState = "racing";
     ui.message.textContent = "FIND YOUR LINE";
+    updateRaceControls();
   }
 
   function trackCurve(progress) {
@@ -1370,6 +1391,7 @@
       ui.levelCompleteCopy.textContent = `Course cleared in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left. Targets: ${targetsCollected}/${targets.length} this level (${targetsCollectedTotal}/${totalTargetsRequired} overall); score: ${score}. The glacier awaits.`;
       ui.levelCompletePanel.hidden = false;
       ui.message.textContent = "LEVEL COMPLETE";
+      updateRaceControls();
       return;
     }
 
@@ -1387,6 +1409,7 @@
     ui.finishCopy.textContent = `Campaign targets: ${targetsCollectedTotal}/${totalTargetsRequired}. Final course progress: ${progressPercent}%. Score: ${score}. Time remaining: ${formatTime(timeRemaining)}.${allObjectivesComplete ? " The mountain knows your name." : " Race again to complete every objective."}`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "FINISH LINE";
+    updateRaceControls();
   }
 
   function loseRace(title, reason) {
@@ -1400,6 +1423,7 @@
     ui.finishCopy.textContent = `${reason} Progress: ${progressPercent}%. Campaign targets: ${targetsCollectedTotal}/${totalTargetsRequired}. Score: ${score}. Time remaining: ${formatTime(timeRemaining)}. Impacts: ${collisions}/${collisionLimit}.`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "RACE LOST";
+    updateRaceControls();
   }
 
   function timeOutRace() {
@@ -1465,16 +1489,37 @@
     reset(true);
   }
 
+  function pauseRace() {
+    if (gameState !== "racing") return;
+    keys.clear();
+    gameState = "paused";
+    updateRaceControls();
+  }
+
+  function resumeRace() {
+    if (gameState !== "paused") return;
+    gameState = "racing";
+    updateRaceControls();
+  }
+
   configureLevel();
   window.addEventListener("resize", resize);
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(key)) event.preventDefault();
-    keys.add(key);
+    if (key === "Escape" || key === "p") {
+      if (gameState === "racing") pauseRace();
+      else if (gameState === "paused") resumeRace();
+      return;
+    }
     if (key === "Enter" || key === " ") {
       if (gameState === "levelComplete") continueToNextLevel();
+      else if (gameState === "paused") resumeRace();
       else if (gameState !== "racing") start();
+      else keys.add(key);
+      return;
     }
+    if (gameState === "racing") keys.add(key);
   });
   window.addEventListener("keyup", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -1484,6 +1529,9 @@
   document.getElementById("startButton").addEventListener("click", start);
   document.getElementById("restartButton").addEventListener("click", start);
   document.getElementById("continueButton").addEventListener("click", continueToNextLevel);
+  ui.pauseButton.addEventListener("click", pauseRace);
+  ui.resumeButton.addEventListener("click", resumeRace);
+  ui.restartRaceButton.addEventListener("click", start);
   document.getElementById("soundButton").addEventListener("click", (event) => {
     soundOn = !soundOn;
     event.currentTarget.classList.toggle("is-muted", !soundOn);
@@ -1502,8 +1550,13 @@
     const key = controlKeys[control];
     const press = (event) => {
       event.preventDefault();
+      if (control === "boost" && gameState === "paused") {
+        resumeRace();
+        return;
+      }
       if (control === "boost" && gameState === "levelComplete") continueToNextLevel();
       else if (gameState !== "racing" && control === "boost") start();
+      if (gameState !== "racing") return;
       keys.add(key);
       button.classList.add("is-pressed");
     };

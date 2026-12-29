@@ -17,7 +17,12 @@
         <span>POWDER<span class="brand-light">RUN</span></span>
       </a>
       <div class="race-label"><span class="live-dot"></span> ARCTIC CIRCUIT <span class="label-divider">/</span> RACE 01</div>
-      <button class="sound-button" id="soundButton" type="button" aria-label="Toggle sound" title="Toggle sound">♫</button>
+      <div class="topbar-controls">
+        <button class="race-control-button" id="pauseButton" type="button" aria-label="Pause race" title="Pause race" hidden>Ⅱ</button>
+        <button class="race-control-button" id="resumeButton" type="button" aria-label="Resume race" title="Resume race" hidden>▶</button>
+        <button class="race-control-button" id="restartRaceButton" type="button" aria-label="Restart campaign" title="Restart campaign" hidden>↻</button>
+        <button class="sound-button" id="soundButton" type="button" aria-label="Toggle sound" title="Toggle sound">♫</button>
+      </div>
     </header>
 
     <section class="race-hud" aria-live="polite">
@@ -69,6 +74,13 @@
         </div>
       </div>
     </section>
+
+    <div class="pause-overlay" id="pauseOverlay" aria-live="polite" hidden>
+      <div class="pause-card">
+        <div class="panel-kicker">RACE PAUSED</div>
+        <p>Resume when you're ready.</p>
+      </div>
+    </div>
 
     <div class="course-note"><span class="note-icon">❄</span><span id="courseMessage">THE MOUNTAIN IS YOURS</span></div>
 
