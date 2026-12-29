@@ -18,6 +18,7 @@
     traction: document.getElementById("traction"),
     tractionProgress: document.getElementById("tractionProgress"),
     surfaceLabel: document.getElementById("surfaceLabel"),
+    checkpointStatus: document.getElementById("checkpointStatus"),
     message: document.getElementById("courseMessage"),
     startPanel: document.getElementById("startPanel"),
     finishPanel: document.getElementById("finishPanel"),
@@ -28,6 +29,10 @@
   const keys = new Set();
   const courseLength = 5200;
   const maxSpeed = 360;
+  const checkpoints = [
+    { progress: 1550 },
+    { progress: 3150 },
+  ];
   const riders = [
     { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, yawRate: 0, heading: 0, lateralVelocity: 0, slide: 0, traction: 100 },
     { name: "NOVA", color: "#f6d34a", x: -.22, progress: 0, speed: 0, boost: 0 },
@@ -50,6 +55,7 @@
   let hitFlash = 0;
   let messageTimer = 0;
   let score = 0;
+  let checkpointsReached = 0;
 
   const rand = (min, max) => min + Math.random() * (max - min);
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -73,6 +79,8 @@
     roadOffset = 0;
     hitFlash = 0;
     messageTimer = 0;
+    checkpointsReached = 0;
+    ui.checkpointStatus.textContent = "CP 0/2 · SECTION 1";
     stars.length = 0;
     ui.score.textContent = "00000";
     obstacles.length = 0;
@@ -510,6 +518,40 @@
     }
   }
 
+  function drawCheckpoint(checkpoint, index) {
+    const distance = checkpoint.progress - cameraProgress;
+    if (distance < -40 || distance > 1120) return;
+    const road = roadAt(checkpoint.progress);
+    const scale = clamp(road.t, .12, 1);
+    const halfWidth = road.width * .43;
+    const postHeight = 38 * scale;
+    const top = road.y - postHeight;
+
+    ctx.strokeStyle = "rgba(60,190,219,.55)";
+    ctx.lineWidth = Math.max(1, 3 * scale);
+    ctx.beginPath();
+    ctx.moveTo(road.center - halfWidth, road.y);
+    ctx.lineTo(road.center - halfWidth, top);
+    ctx.moveTo(road.center + halfWidth, road.y);
+    ctx.lineTo(road.center + halfWidth, top);
+    ctx.moveTo(road.center - halfWidth, top);
+    ctx.lineTo(road.center + halfWidth, top);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(8,34,49,.82)";
+    roundedRect(road.center - 34 * scale, top - 11 * scale, 68 * scale, 11 * scale, 2 * scale);
+    ctx.fill();
+    ctx.fillStyle = "#d7f7ff";
+    ctx.font = `700 ${Math.max(5, 7 * scale)}px "DM Mono", monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`CHECKPOINT ${index + 1}`, road.center, top - 5.5 * scale);
+    ctx.textBaseline = "alphabetic";
+
+    ctx.fillStyle = "#9cecff";
+    ctx.fillRect(road.center - halfWidth, road.y - 2 * scale, road.width * .86, Math.max(1, 2 * scale));
+  }
+
   function drawSnowmobile(x, y, scale, color, heading, isPlayer, slide, slideDirection) {
     ctx.save();
     ctx.translate(x, y);
@@ -889,6 +931,18 @@
     });
 
     const playerWorldProgress = player.progress + playerLookAhead();
+    while (
+      checkpointsReached < checkpoints.length
+      && playerWorldProgress >= checkpoints[checkpointsReached].progress
+    ) {
+      checkpointsReached++;
+      const nextSection = checkpointsReached < checkpoints.length
+        ? `SECTION ${checkpointsReached + 1}`
+        : "FINISH UNLOCKED";
+      ui.checkpointStatus.textContent = `CP ${checkpointsReached}/2 · ${nextSection}`;
+      announce(`CHECKPOINT ${checkpointsReached}/2`);
+    }
+
     obstacles.forEach((obstacle) => {
       const diff = obstacle.progress - playerWorldProgress;
       const obstacleRoad = roadAt(obstacle.progress);
@@ -950,7 +1004,7 @@
       ? "ICE · LOW GRIP"
       : player.traction < 94 ? "POWDER · GRIP RETURNING" : "POWDER · HIGH GRIP";
     if (messageTimer <= 0 && elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
-    if (player.progress >= courseLength) finishRace(position);
+    if (player.progress >= courseLength && checkpointsReached === checkpoints.length) finishRace(position);
   }
 
   function announce(message) {
@@ -984,6 +1038,9 @@
 
   function draw(dt) {
     paintBackground(dt);
+    checkpoints.forEach((checkpoint, index) => {
+      if (index >= checkpointsReached) drawCheckpoint(checkpoint, index);
+    });
     obstacles.forEach(drawObstacle);
     stars.forEach(drawStar);
     drawRiders();
