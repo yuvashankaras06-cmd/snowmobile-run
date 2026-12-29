@@ -40,6 +40,14 @@
       courseLength: 5200,
       timeLimit: 60,
       checkpoints: [{ progress: 1550 }, { progress: 3150 }],
+      iceSpacing: 460,
+      iceOffset: 210,
+      iceLaneSpread: .48,
+      iceDepth: 18,
+      iceWidth: 1,
+      iceHeight: 1,
+      iceTraction: 38,
+      obstacleSpacing: 215,
       turns: [
         { start: 650, end: 1300, amount: .34 },
         { start: 2200, end: 2850, amount: -.34 },
@@ -59,11 +67,20 @@
       courseLength: 6200,
       timeLimit: 70,
       checkpoints: [{ progress: 1750 }, { progress: 4050 }],
+      iceSpacing: 310,
+      iceOffset: 145,
+      iceLaneSpread: .6,
+      iceDepth: 34,
+      iceWidth: 1.35,
+      iceHeight: 1.55,
+      iceTraction: 20,
+      obstacleSpacing: 180,
       turns: [
-        { start: 400, end: 950, amount: .36 },
-        { start: 1550, end: 2150, amount: -.72 },
-        { start: 2900, end: 3500, amount: .72 },
-        { start: 4350, end: 4950, amount: -.36 },
+        { start: 300, end: 650, amount: .52 },
+        { start: 1250, end: 1650, amount: -1.04 },
+        { start: 2350, end: 2750, amount: 1.04 },
+        { start: 3450, end: 3850, amount: -1.04 },
+        { start: 4550, end: 4950, amount: .52 },
       ],
       obstacles: [
         ["ice", -.55], ["rock", .48], ["barrier", .2], ["tree", -.35],
@@ -73,6 +90,8 @@
         ["ice", .16], ["rock", -.5], ["barrier", .55], ["tree", .25],
         ["rock", -.62], ["ice", .45], ["barrier", -.2], ["tree", .6],
         ["ice", -.4], ["rock", .58],
+        ["barrier", .12], ["ice", -.62], ["tree", .18], ["rock", -.28],
+        ["barrier", -.58], ["ice", .56], ["rock", -.08], ["tree", .42],
       ],
       starCount: 25,
     },
@@ -173,7 +192,7 @@
     for (let i = 0; i < obstacleLayout.length; i++) {
       const [kind, lane] = obstacleLayout[i];
       obstacles.push({
-        progress: playerLookAhead() + 140 + i * 215,
+        progress: playerLookAhead() + 140 + i * levels[levelIndex].obstacleSpacing,
         x: lane,
         kind,
         radius: [.88, 1.02, .94, 1.08][i % 4],
@@ -218,22 +237,27 @@
   }
 
   function icePatchAt(index) {
-    return { progress: index * 460 + 210, lane: Math.sin(index * 12.9898) * .48 };
+    const level = levels[levelIndex];
+    return {
+      progress: index * level.iceSpacing + level.iceOffset,
+      lane: Math.sin(index * 12.9898) * level.iceLaneSpread,
+    };
   }
 
   function surfaceAt(progress, riderX) {
+    const level = levels[levelIndex];
     const sampleProgress = progress + playerLookAhead();
     const road = roadAt(sampleProgress);
     const riderOffset = riderX * Math.min(width * .26, road.width * .45);
-    const firstPatch = Math.floor((sampleProgress - 210) / 460) - 1;
+    const firstPatch = Math.floor((sampleProgress - level.iceOffset) / level.iceSpacing) - 1;
     const scale = clamp(road.t, .12, 1);
 
     for (let index = firstPatch; index <= firstPatch + 2; index++) {
       if (index < 0) continue;
       const patch = icePatchAt(index);
       const patchOffset = patch.lane * road.width * .31;
-      const patchWidth = road.width * (.055 + scale * .08);
-      if (Math.abs(sampleProgress - patch.progress) < 18 + scale * 12 && Math.abs(riderOffset - patchOffset) < patchWidth) {
+      const patchWidth = road.width * (.055 + scale * .08) * level.iceWidth;
+      if (Math.abs(sampleProgress - patch.progress) < level.iceDepth + scale * 12 && Math.abs(riderOffset - patchOffset) < patchWidth) {
         return "ICE";
       }
     }
@@ -476,8 +500,9 @@
   }
 
   function drawIcePatches() {
-    const first = Math.max(0, Math.floor((cameraProgress - 100) / 460));
-    const last = Math.ceil((cameraProgress + 1050) / 460);
+    const level = levels[levelIndex];
+    const first = Math.max(0, Math.floor((cameraProgress - 100 - level.iceOffset) / level.iceSpacing));
+    const last = Math.ceil((cameraProgress + 1050 - level.iceOffset) / level.iceSpacing);
     for (let index = first; index <= last; index++) {
       const patch = icePatchAt(index);
       const progress = patch.progress;
@@ -485,8 +510,8 @@
       if (road.t < .12 || road.t > 1.12) continue;
       const x = road.center + patch.lane * road.width * .31;
       const scale = clamp(road.t, .12, 1);
-      const patchWidth = road.width * (.055 + scale * .08);
-      const patchHeight = 2 + scale * 13;
+      const patchWidth = road.width * (.055 + scale * .08) * level.iceWidth;
+      const patchHeight = (2 + scale * 13) * level.iceHeight;
       const ice = ctx.createLinearGradient(x - patchWidth, road.y, x + patchWidth, road.y);
       ice.addColorStop(0, "rgba(131,207,229,.24)");
       ice.addColorStop(.5, "rgba(112,197,222,.78)");
@@ -968,7 +993,7 @@
     const braking = keys.has("ArrowDown") || keys.has("s") || keys.has("S");
     const boosting = keys.has(" ") && player.boost > 0;
     const surface = surfaceAt(player.progress, player.x);
-    const targetTraction = surface === "ICE" ? 38 : 100;
+    const targetTraction = surface === "ICE" ? levels[levelIndex].iceTraction : 100;
     player.traction += (targetTraction - player.traction) * Math.min(1, dt * (targetTraction < player.traction ? 7 : 3));
     const grip = player.traction / 100;
 
