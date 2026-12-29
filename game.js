@@ -19,6 +19,7 @@
     tractionProgress: document.getElementById("tractionProgress"),
     surfaceLabel: document.getElementById("surfaceLabel"),
     checkpointStatus: document.getElementById("checkpointStatus"),
+    checkpointMarkers: Array.from(document.querySelectorAll("[data-checkpoint-marker]")),
     message: document.getElementById("courseMessage"),
     startPanel: document.getElementById("startPanel"),
     finishPanel: document.getElementById("finishPanel"),
@@ -33,6 +34,9 @@
     { progress: 1550 },
     { progress: 3150 },
   ];
+  ui.checkpointMarkers.forEach((marker, index) => {
+    if (checkpoints[index]) marker.style.left = `${(checkpoints[index].progress / courseLength) * 100}%`;
+  });
   const riders = [
     { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, yawRate: 0, heading: 0, lateralVelocity: 0, slide: 0, traction: 100 },
     { name: "NOVA", color: "#f6d34a", x: -.22, progress: 0, speed: 0, boost: 0 },
@@ -81,6 +85,8 @@
     messageTimer = 0;
     checkpointsReached = 0;
     ui.checkpointStatus.textContent = "CP 0/2 · SECTION 1";
+    ui.checkpointMarkers.forEach((marker) => marker.classList.remove("is-reached"));
+    ui.lapProgress.parentElement.setAttribute("aria-valuenow", "0");
     stars.length = 0;
     ui.score.textContent = "00000";
     obstacles.length = 0;
@@ -522,13 +528,17 @@
     const distance = checkpoint.progress - cameraProgress;
     if (distance < -40 || distance > 1120) return;
     const road = roadAt(checkpoint.progress);
-    const scale = clamp(road.t, .12, 1);
+    const scale = clamp(road.t, .2, 1);
     const halfWidth = road.width * .43;
-    const postHeight = 38 * scale;
+    const postHeight = 58 * scale;
     const top = road.y - postHeight;
 
-    ctx.strokeStyle = "rgba(60,190,219,.55)";
-    ctx.lineWidth = Math.max(1, 3 * scale);
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.shadowColor = "rgba(59,211,243,.9)";
+    ctx.shadowBlur = 12 * scale;
+    ctx.strokeStyle = "rgba(7,57,77,.9)";
+    ctx.lineWidth = Math.max(4, 10 * scale);
     ctx.beginPath();
     ctx.moveTo(road.center - halfWidth, road.y);
     ctx.lineTo(road.center - halfWidth, top);
@@ -537,19 +547,30 @@
     ctx.moveTo(road.center - halfWidth, top);
     ctx.lineTo(road.center + halfWidth, top);
     ctx.stroke();
+    ctx.strokeStyle = "#63e5ff";
+    ctx.lineWidth = Math.max(2, 4 * scale);
+    ctx.stroke();
+    ctx.restore();
 
-    ctx.fillStyle = "rgba(8,34,49,.82)";
-    roundedRect(road.center - 34 * scale, top - 11 * scale, 68 * scale, 11 * scale, 2 * scale);
+    const bannerWidth = Math.max(50 * scale, halfWidth * 1.25);
+    const bannerHeight = Math.max(12 * scale, 15 * scale);
+    ctx.fillStyle = "rgba(7,35,51,.94)";
+    roundedRect(road.center - bannerWidth / 2, top - bannerHeight, bannerWidth, bannerHeight, 3 * scale);
     ctx.fill();
-    ctx.fillStyle = "#d7f7ff";
-    ctx.font = `700 ${Math.max(5, 7 * scale)}px "DM Mono", monospace`;
+    ctx.strokeStyle = "#75eaff";
+    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.stroke();
+    ctx.fillStyle = "#ffd45e";
+    ctx.fillRect(road.center - bannerWidth / 2 + 4 * scale, top - bannerHeight + 4 * scale, 4 * scale, 4 * scale);
+    ctx.fillStyle = "#f1fbff";
+    ctx.font = `700 ${Math.max(6, 9 * scale)}px "DM Mono", monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`CHECKPOINT ${index + 1}`, road.center, top - 5.5 * scale);
+    ctx.fillText(`CHECKPOINT ${String(index + 1).padStart(2, "0")}`, road.center, top - bannerHeight / 2);
     ctx.textBaseline = "alphabetic";
 
-    ctx.fillStyle = "#9cecff";
-    ctx.fillRect(road.center - halfWidth, road.y - 2 * scale, road.width * .86, Math.max(1, 2 * scale));
+    ctx.fillStyle = "rgba(80,220,247,.9)";
+    ctx.fillRect(road.center - halfWidth, road.y - 3 * scale, road.width * .86, Math.max(2, 4 * scale));
   }
 
   function drawSnowmobile(x, y, scale, color, heading, isPlayer, slide, slideDirection) {
@@ -940,6 +961,8 @@
         ? `SECTION ${checkpointsReached + 1}`
         : "FINISH UNLOCKED";
       ui.checkpointStatus.textContent = `CP ${checkpointsReached}/2 · ${nextSection}`;
+      const marker = ui.checkpointMarkers[checkpointsReached - 1];
+      if (marker) marker.classList.add("is-reached");
       announce(`CHECKPOINT ${checkpointsReached}/2`);
     }
 
@@ -994,6 +1017,7 @@
     ui.timer.textContent = formatTime(elapsed);
     const progressPercent = clamp((player.progress / courseLength) * 100, 0, 100);
     ui.lapProgress.style.width = `${progressPercent}%`;
+    ui.lapProgress.parentElement.setAttribute("aria-valuenow", String(Math.floor(progressPercent)));
     ui.lapPercent.textContent = `${Math.floor(progressPercent)}%`;
     ui.speedProgress.style.width = `${clamp((player.speed / (maxSpeed + 90)) * 100, 0, 100)}%`;
     ui.boostProgress.style.width = `${player.boost}%`;

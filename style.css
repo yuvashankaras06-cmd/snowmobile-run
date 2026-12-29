@@ -183,6 +183,7 @@ button { color: inherit; font: inherit; }
 .progress-heading > strong { font: 700 20px/.96 "Barlow Condensed", Impact, sans-serif; }
 
 .speed-track, .lap-track {
+  position: relative;
   height: 3px;
   margin-top: 9px;
   overflow: hidden;
@@ -197,7 +198,33 @@ button { color: inherit; font: inherit; }
   transition: width .15s linear;
 }
 
-.lap-track span { width: 0; background: var(--orange); }
+.lap-track span#lapProgress {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--orange);
+}
+
+.lap-track { overflow: visible; }
+
+.checkpoint-marker {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  width: 7px;
+  height: 11px;
+  border: 1px solid #082334;
+  border-radius: 2px;
+  background: #ffd45e;
+  box-shadow: 0 0 6px rgba(255, 212, 94, .75);
+  transform: translate(-50%, -50%);
+  transition: background .2s, box-shadow .2s;
+}
+
+.checkpoint-marker.is-reached {
+  background: #75f0d1;
+  box-shadow: 0 0 9px rgba(117, 240, 209, .95);
+}
 
 .course-note {
   position: absolute;

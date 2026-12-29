@@ -49,7 +49,11 @@
       </div>
       <div class="hud-card progress-card">
         <div class="progress-heading"><span class="hud-caption">PROGRESS</span><strong id="lapPercent">0%</strong></div>
-        <div class="lap-track"><span id="lapProgress"></span></div>
+        <div class="lap-track" role="progressbar" aria-label="Race progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="lapProgress"></span>
+          <i class="checkpoint-marker" data-checkpoint-marker aria-hidden="true"></i>
+          <i class="checkpoint-marker" data-checkpoint-marker aria-hidden="true"></i>
+        </div>
         <span class="hud-sub" id="checkpointStatus">CP 0/2 · SECTION 1</span>
       </div>
     </section>
