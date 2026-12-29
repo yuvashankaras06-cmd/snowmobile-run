@@ -3,6 +3,7 @@
 
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
+  const gameShell = document.querySelector(".game-shell");
   const ui = {
     position: document.getElementById("position"),
     fieldCount: document.getElementById("fieldCount"),
@@ -11,6 +12,7 @@
     timer: document.getElementById("timer"),
     bestTime: document.getElementById("bestTime"),
     lapProgress: document.getElementById("lapProgress"),
+    lapPercent: document.getElementById("lapPercent"),
     speedProgress: document.getElementById("speedProgress"),
     boostProgress: document.getElementById("boostProgress"),
     traction: document.getElementById("traction"),
@@ -113,6 +115,7 @@
     }
     ui.startPanel.classList.add("is-hidden");
     ui.finishPanel.hidden = true;
+    gameShell.classList.remove("is-ready");
     gameState = "racing";
     ui.message.textContent = "FIND YOUR LINE";
   }
@@ -925,7 +928,9 @@
     ui.position.innerHTML = `${position}<small>${position === 1 ? "ST" : position === 2 ? "ND" : position === 3 ? "RD" : "TH"}</small>`;
     ui.speed.textContent = String(Math.round(player.speed * .58)).padStart(2, "0");
     ui.timer.textContent = formatTime(elapsed);
-    ui.lapProgress.style.width = `${clamp((player.progress / courseLength) * 100, 0, 100)}%`;
+    const progressPercent = clamp((player.progress / courseLength) * 100, 0, 100);
+    ui.lapProgress.style.width = `${progressPercent}%`;
+    ui.lapPercent.textContent = `${Math.floor(progressPercent)}%`;
     ui.speedProgress.style.width = `${clamp((player.speed / (maxSpeed + 90)) * 100, 0, 100)}%`;
     ui.boostProgress.style.width = `${player.boost}%`;
     ui.traction.textContent = `${Math.round(player.traction)}%`;

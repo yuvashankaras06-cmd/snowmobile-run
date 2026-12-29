@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="game-shell" aria-label="Powder Run snowmobile racing game">
+  <main class="game-shell is-ready" aria-label="Powder Run snowmobile racing game">
     <canvas id="game" aria-label="Snowmobile racing game. Use left and right to steer, up to accelerate, and down to brake."></canvas>
 
     <header class="topbar">
@@ -21,26 +21,36 @@
     </header>
 
     <section class="race-hud" aria-live="polite">
-      <div class="hud-card position-card">
-        <span class="hud-caption">POSITION</span>
-        <strong id="position">1<small>ST</small></strong>
-        <span class="hud-sub" id="fieldCount">OF 4 RIDERS</span>
-        <span class="hud-sub score-sub">PTS <b id="score">00000</b></span>
+      <div class="hud-card score-card">
+        <span class="hud-caption">SCORE</span>
+        <strong id="score">00000</strong>
+        <span class="hud-sub">RANK <b id="position">1<small>ST</small></b> <span id="fieldCount">OF 4</span></span>
       </div>
-      <div class="hud-card lap-card">
-        <span class="hud-caption">LAP</span>
-        <strong>01<small> / 01</small></strong>
-        <div class="lap-track"><span id="lapProgress"></span></div>
+      <div class="hud-card time-card">
+        <span class="hud-caption">TIME</span>
+        <strong id="timer">00:00.0</strong>
+        <span class="hud-sub">BEST <b id="bestTime">—</b></span>
       </div>
       <div class="hud-card speed-card">
         <span class="hud-caption">SPEED</span>
         <div class="speed-readout"><strong id="speed">00</strong><span>KM/H</span></div>
         <div class="speed-track"><span id="speedProgress"></span></div>
       </div>
-      <div class="hud-card time-card">
-        <span class="hud-caption">RACE TIME</span>
-        <strong id="timer">00:00.0</strong>
-        <span class="hud-sub">BEST <b id="bestTime">—</b></span>
+      <div class="hud-card traction-card">
+        <span class="hud-caption">TRACTION</span>
+        <div class="traction-readout"><strong id="traction">100%</strong></div>
+        <div class="traction-track"><span id="tractionProgress"></span></div>
+        <span class="hud-sub surface-label" id="surfaceLabel">POWDER · HIGH GRIP</span>
+      </div>
+      <div class="hud-card level-card">
+        <span class="hud-caption">LEVEL</span>
+        <strong>01</strong>
+        <span class="hud-sub">HIGH ALPINE</span>
+      </div>
+      <div class="hud-card progress-card">
+        <div class="progress-heading"><span class="hud-caption">PROGRESS</span><strong id="lapPercent">0%</strong></div>
+        <div class="lap-track"><span id="lapProgress"></span></div>
+        <span class="hud-sub">FINISH LINE</span>
       </div>
     </section>
 
@@ -65,15 +75,6 @@
       <span class="boost-label">BOOST</span>
       <div class="boost-track"><span id="boostProgress"></span></div>
       <span class="boost-hint">SPACE</span>
-    </div>
-
-    <div class="traction-meter" aria-label="Surface traction">
-      <div class="traction-readout">
-        <span class="traction-label">TRACTION</span>
-        <strong id="traction">100%</strong>
-      </div>
-      <div class="traction-track"><span id="tractionProgress"></span></div>
-      <span class="surface-label" id="surfaceLabel">POWDER · HIGH GRIP</span>
     </div>
 
     <div class="mobile-controls" aria-label="Touch controls">

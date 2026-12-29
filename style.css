@@ -32,6 +32,12 @@ button { color: inherit; font: inherit; }
   background: #d4effa;
 }
 
+.game-shell.is-ready .race-hud,
+.game-shell.is-ready .course-note {
+  visibility: hidden;
+  opacity: 0;
+}
+
 #game {
   position: absolute;
   z-index: -2;
@@ -118,12 +124,14 @@ button { color: inherit; font: inherit; }
   position: absolute;
   top: 98px;
   left: clamp(20px, 4.5vw, 70px);
-  display: flex;
-  gap: 9px;
+  right: clamp(20px, 4.5vw, 70px);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .hud-card {
-  min-width: 96px;
+  min-width: 0;
   padding: 12px 15px 11px;
   background: rgba(6, 24, 39, .57);
   border: 1px solid rgba(214, 243, 255, .24);
@@ -161,14 +169,18 @@ button { color: inherit; font: inherit; }
 }
 
 .hud-sub b { color: var(--bright); font-weight: 500; }
-.score-sub b { color: #ffd45e; }
-.lap-card { min-width: 117px; }
-.speed-card { min-width: 126px; }
-.time-card { min-width: 123px; }
+.score-card > strong { color: #ffd45e; }
 
 .speed-readout { display: flex; align-items: baseline; gap: 5px; }
 .speed-readout strong { font: 700 29px/.96 "Barlow Condensed", Impact, sans-serif; }
 .speed-readout > span { color: #bdd3df; font: 9px "DM Mono", Consolas, monospace; }
+
+.traction-readout { display: flex; align-items: baseline; justify-content: space-between; }
+.traction-readout strong { font: 700 29px/.96 "Barlow Condensed", Impact, sans-serif; }
+.traction-card .hud-sub { white-space: nowrap; }
+.progress-heading { display: flex; align-items: baseline; justify-content: space-between; }
+.progress-heading .hud-caption { margin-bottom: 0; }
+.progress-heading > strong { font: 700 20px/.96 "Barlow Condensed", Impact, sans-serif; }
 
 .speed-track, .lap-track {
   height: 3px;
@@ -189,7 +201,7 @@ button { color: inherit; font: inherit; }
 
 .course-note {
   position: absolute;
-  top: 107px;
+  top: 205px;
   right: clamp(22px, 5vw, 78px);
   display: flex;
   align-items: center;
@@ -324,21 +336,6 @@ kbd {
 .boost-track { grid-column: 1 / -1; height: 4px; background: rgba(220, 245, 255, .3); }
 .boost-track span { width: 100%; background: var(--orange); }
 
-.traction-meter {
-  position: absolute;
-  bottom: 90px;
-  left: clamp(22px, 5vw, 78px);
-  width: 175px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 7px 12px;
-  align-items: center;
-}
-
-.traction-readout { display: flex; align-items: baseline; justify-content: space-between; }
-.traction-label, .surface-label { font: 9px "DM Mono", Consolas, monospace; letter-spacing: 1.2px; }
-.traction-label { color: white; }
-.traction-readout strong { font: 700 15px "Barlow Condensed", Impact, sans-serif; }
 .traction-track { grid-column: 1 / -1; height: 4px; background: rgba(220, 245, 255, .3); }
 .traction-track span { display: block; width: 100%; height: 100%; background: var(--cyan); transition: width .15s linear, background .2s; }
 .traction-track span.is-low { background: var(--orange); }
@@ -372,26 +369,23 @@ kbd {
   .brand { font-size: 18px; }
   .race-label { gap: 6px; font-size: 8px; letter-spacing: 1px; }
   .sound-button { width: 31px; height: 31px; }
-  .race-hud { top: 72px; left: 14px; gap: 5px; }
-  .hud-card { min-width: auto; padding: 9px 10px; }
+  .race-hud { top: 72px; left: 14px; right: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .hud-card { padding: 8px 9px; }
   .hud-caption { font-size: 7px; letter-spacing: .8px; }
   .hud-card > strong, .speed-readout strong { font-size: 24px; }
+  .traction-readout strong { font-size: 24px; }
+  .progress-heading > strong { font-size: 18px; }
   .hud-card > strong small { font-size: 9px; }
   .hud-sub { font-size: 7px; }
-  .lap-card { min-width: 82px; }
-  .speed-card { min-width: 87px; }
-  .time-card { min-width: 95px; }
   .speed-readout > span { font-size: 7px; }
-  .course-note { top: 166px; right: 17px; font-size: 7px; letter-spacing: .8px; }
+  .traction-card .hud-sub { font-size: 6px; letter-spacing: .3px; }
+  .course-note { top: 242px; right: 17px; font-size: 7px; letter-spacing: .8px; }
   .start-panel { top: 48%; left: 26px; }
   h1 { font-size: clamp(66px, 14vw, 94px); }
   .start-panel > p { max-width: 260px; margin: 15px 0 18px; font-size: 12px; }
   .key-hint { flex-wrap: wrap; max-width: 330px; font-size: 7px; }
   .key-hint i { margin: 0 3px; }
   .boost-meter { right: 20px; bottom: 89px; width: 135px; }
-  .traction-meter { left: 20px; bottom: 145px; width: 135px; gap: 6px 8px; }
-  .traction-label, .surface-label { font-size: 7px; letter-spacing: .7px; }
-  .traction-readout strong { font-size: 13px; }
   .boost-meter { bottom: 145px; }
   .mobile-controls {
     position: absolute;
@@ -426,8 +420,8 @@ kbd {
 
 @media (max-width: 390px) {
   .race-label { font-size: 7px; }
-  .race-hud { left: 9px; }
-  .hud-card { padding-right: 7px; padding-left: 7px; }
-  .time-card { min-width: 87px; }
+  .race-hud { left: 9px; right: 9px; gap: 4px; }
+  .hud-card { padding-right: 6px; padding-left: 6px; }
+  .traction-card .hud-sub { font-size: 5.5px; letter-spacing: 0; }
   .bottom-bar > span:first-child { max-width: 160px; line-height: 1.7; }
 }
