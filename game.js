@@ -6,6 +6,7 @@
   const ui = {
     position: document.getElementById("position"),
     fieldCount: document.getElementById("fieldCount"),
+    score: document.getElementById("score"),
     speed: document.getElementById("speed"),
     timer: document.getElementById("timer"),
     bestTime: document.getElementById("bestTime"),
@@ -32,6 +33,7 @@
     { name: "ACE", color: "#bb8bff", x: .43, progress: 0, speed: 0, boost: 0 },
   ];
   const obstacles = [];
+  const stars = [];
   const flakes = [];
   let width = 0;
   let height = 0;
@@ -44,6 +46,8 @@
   let soundOn = false;
   let audioContext = null;
   let hitFlash = 0;
+  let messageTimer = 0;
+  let score = 0;
 
   const rand = (min, max) => min + Math.random() * (max - min);
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -66,6 +70,9 @@
     cameraProgress = 0;
     roadOffset = 0;
     hitFlash = 0;
+    messageTimer = 0;
+    stars.length = 0;
+    ui.score.textContent = "00000";
     obstacles.length = 0;
     riders.forEach((rider, index) => {
       rider.progress = 0;
@@ -93,6 +100,15 @@
         radius: rand(.78, 1.18),
         hitWidth: kind === "barrier" ? .055 : kind === "tree" ? .04 : .025,
         passed: false,
+      });
+    }
+    const starLanes = [0, -.5, .25, .62, -.16, -.62, .42, .12];
+    for (let i = 0; i < 21; i++) {
+      stars.push({
+        progress: playerLookAhead() + 135 + i * 230 + rand(-16, 16),
+        x: starLanes[i % starLanes.length] + rand(-.07, .07),
+        points: 100,
+        collected: false,
       });
     }
     ui.startPanel.classList.add("is-hidden");
@@ -396,6 +412,39 @@
       ctx.ellipse(x - patchWidth * .12, road.y - patchHeight * .4, patchWidth * .56, patchHeight * .28, 0, Math.PI * 1.08, Math.PI * 1.85);
       ctx.stroke();
     }
+  }
+
+  function drawStar(star) {
+    if (star.collected) return;
+    const distance = star.progress - cameraProgress;
+    if (distance < -35 || distance > 1120) return;
+    const road = roadAt(star.progress);
+    const scale = clamp(road.t, .12, 1.1);
+    const x = road.center + star.x * road.width * .43;
+    const y = road.y - 4 * scale;
+    const pulse = 1 + Math.sin(elapsed * 5 + star.progress) * .1;
+    const outer = 9 * scale * pulse;
+    const inner = outer * .46;
+
+    ctx.save();
+    ctx.shadowColor = "#ffcb38";
+    ctx.shadowBlur = 18 * scale;
+    ctx.fillStyle = "#ffd54d";
+    ctx.strokeStyle = "#fff4be";
+    ctx.lineWidth = Math.max(.7, scale * 1.5);
+    ctx.beginPath();
+    for (let point = 0; point < 10; point++) {
+      const angle = -Math.PI / 2 + point * Math.PI / 5;
+      const radius = point % 2 === 0 ? outer : inner;
+      const px = x + Math.cos(angle) * radius;
+      const py = y + Math.sin(angle) * radius;
+      if (point === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawFences() {
@@ -772,6 +821,7 @@
   function update(dt) {
     if (gameState !== "racing") return;
     elapsed += dt;
+    messageTimer = Math.max(0, messageTimer - dt);
     const player = riders[0];
     const left = keys.has("ArrowLeft") || keys.has("a") || keys.has("A");
     const right = keys.has("ArrowRight") || keys.has("d") || keys.has("D");
@@ -844,11 +894,31 @@
           player.lateralVelocity += player.x < obstacle.x ? -.22 : .22;
         }
         hitFlash = .32;
-        ui.message.textContent = obstacle.kind === "barrier"
+        announce(obstacle.kind === "barrier"
           ? "WOODEN BARRIER!"
-          : obstacle.kind === "ice" ? "ICE BLOCK HIT!" : "ROCK COLLISION!";
+          : obstacle.kind === "ice" ? "ICE BLOCK HIT!" : "ROCK COLLISION!");
       }
       if (diff < -hitDepth) obstacle.passed = true;
+    });
+
+    const playerRoad = roadAt(playerWorldProgress);
+    const playerOffset = player.x * Math.min(width * .26, playerRoad.width * .45);
+    stars.forEach((star) => {
+      if (star.collected) return;
+      const diff = star.progress - playerWorldProgress;
+      const starRoad = roadAt(star.progress);
+      const scale = clamp(starRoad.t, .12, 1.1);
+      const starOffset = star.x * starRoad.width * .43;
+      const catchDepth = 12 + scale * 12;
+      const catchWidth = 7 * scale + 16 * clamp(width / 1000, .72, 1.12);
+      if (Math.abs(diff) < catchDepth && Math.abs(playerOffset - starOffset) < catchWidth) {
+        star.collected = true;
+        score += star.points;
+        ui.score.textContent = String(score).padStart(5, "0");
+        announce(`STAR +${star.points}`);
+      } else if (diff < -catchDepth) {
+        star.collected = true;
+      }
     });
 
     const position = 1 + riders.slice(1).filter((rider) => rider.progress > player.progress).length;
@@ -864,8 +934,13 @@
     ui.surfaceLabel.textContent = surface === "ICE"
       ? "ICE · LOW GRIP"
       : player.traction < 94 ? "POWDER · GRIP RETURNING" : "POWDER · HIGH GRIP";
-    if (elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
+    if (messageTimer <= 0 && elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
     if (player.progress >= courseLength) finishRace(position);
+  }
+
+  function announce(message) {
+    ui.message.textContent = message;
+    messageTimer = 1.4;
   }
 
   function formatTime(seconds) {
@@ -895,6 +970,7 @@
   function draw(dt) {
     paintBackground(dt);
     obstacles.forEach(drawObstacle);
+    stars.forEach(drawStar);
     drawRiders();
     if (hitFlash > 0) {
       ctx.fillStyle = `rgba(255,118,81,${hitFlash * .45})`;

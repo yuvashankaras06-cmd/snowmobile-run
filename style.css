@@ -161,6 +161,7 @@ button { color: inherit; font: inherit; }
 }
 
 .hud-sub b { color: var(--bright); font-weight: 500; }
+.score-sub b { color: #ffd45e; }
 .lap-card { min-width: 117px; }
 .speed-card { min-width: 126px; }
 .time-card { min-width: 123px; }
