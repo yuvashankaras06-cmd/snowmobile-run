@@ -20,6 +20,7 @@
     surfaceLabel: document.getElementById("surfaceLabel"),
     checkpointStatus: document.getElementById("checkpointStatus"),
     checkpointMarkers: Array.from(document.querySelectorAll("[data-checkpoint-marker]")),
+    targetCount: document.getElementById("targetCount"),
     levelNumber: document.getElementById("levelNumber"),
     levelName: document.getElementById("levelName"),
     message: document.getElementById("courseMessage"),
@@ -60,6 +61,7 @@
         ["ice", .58], ["rock", -.55], ["tree", .28], ["barrier", -.42],
         ["rock", -.62], ["ice", .46],
       ],
+      targets: [{ progress: 950, x: 0 }, { progress: 3900, x: -.22 }],
       starCount: 21,
     },
     {
@@ -93,6 +95,7 @@
         ["barrier", .12], ["ice", -.62], ["tree", .18], ["rock", -.28],
         ["barrier", -.58], ["ice", .56], ["rock", -.08], ["tree", .42],
       ],
+      targets: [{ progress: 1000, x: .08 }, { progress: 4750, x: -.3 }],
       starCount: 25,
     },
   ];
@@ -110,6 +113,7 @@
   ];
   const obstacles = [];
   const stars = [];
+  const targets = [];
   const flakes = [];
   let width = 0;
   let height = 0;
@@ -126,6 +130,7 @@
   let messageTimer = 0;
   let score = 0;
   let checkpointsReached = 0;
+  let targetsCollected = 0;
 
   const rand = (min, max) => min + Math.random() * (max - min);
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -173,6 +178,12 @@
     ui.lapProgress.style.width = "0%";
     ui.lapPercent.textContent = "0%";
     stars.length = 0;
+    targets.length = 0;
+    targetsCollected = 0;
+    ui.targetCount.textContent = `0/${levels[levelIndex].targets.length}`;
+    levels[levelIndex].targets.forEach((target) => {
+      targets.push({ ...target, points: 250, collected: false, missed: false });
+    });
     if (!preserveScore) score = 0;
     ui.score.textContent = String(score).padStart(5, "0");
     obstacles.length = 0;
@@ -558,6 +569,52 @@
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTarget(target, index) {
+    if (target.collected || target.missed) return;
+    const distance = target.progress - cameraProgress;
+    if (distance < -35 || distance > 1120) return;
+    const road = roadAt(target.progress);
+    const scale = clamp(road.t, .16, 1.1);
+    const x = road.center + target.x * road.width * .43;
+    const y = road.y - 5 * scale;
+    const radius = Math.max(4, 12 * scale) * (1 + Math.sin(elapsed * 4 + index) * .08);
+
+    ctx.save();
+    ctx.shadowColor = "#56e5ff";
+    ctx.shadowBlur = 16 * scale;
+    ctx.lineWidth = Math.max(1.2, 2.5 * scale);
+    ctx.strokeStyle = "#06394c";
+    ctx.beginPath();
+    ctx.arc(x, y, radius + 2 * scale, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#65eaff";
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#ffd45e";
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(2, radius * .28), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - radius * 1.45, y);
+    ctx.lineTo(x - radius * .65, y);
+    ctx.moveTo(x + radius * .65, y);
+    ctx.lineTo(x + radius * 1.45, y);
+    ctx.moveTo(x, y - radius * 1.45);
+    ctx.lineTo(x, y - radius * .65);
+    ctx.moveTo(x, y + radius * .65);
+    ctx.lineTo(x, y + radius * 1.45);
+    ctx.stroke();
+    ctx.fillStyle = "#073449";
+    ctx.fillRect(x - 9 * scale, y - radius - 13 * scale, 18 * scale, 9 * scale);
+    ctx.fillStyle = "#f4fbff";
+    ctx.font = `700 ${Math.max(5, 7 * scale)}px "DM Mono", monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`T${index + 1}`, x, y - radius - 8.5 * scale);
     ctx.restore();
   }
 
@@ -1103,6 +1160,26 @@
       }
     });
 
+    targets.forEach((target) => {
+      if (target.collected || target.missed) return;
+      const diff = target.progress - playerWorldProgress;
+      const targetRoad = roadAt(target.progress);
+      const scale = clamp(targetRoad.t, .12, 1.1);
+      const targetOffset = target.x * targetRoad.width * .43;
+      const catchDepth = 16 + scale * 16;
+      const catchWidth = 14 * scale + 16 * clamp(width / 1000, .72, 1.12);
+      if (Math.abs(diff) < catchDepth && Math.abs(playerOffset - targetOffset) < catchWidth) {
+        target.collected = true;
+        targetsCollected++;
+        score += target.points;
+        ui.score.textContent = String(score).padStart(5, "0");
+        ui.targetCount.textContent = `${targetsCollected}/${targets.length}`;
+        announce(`TARGET ${targetsCollected}/${targets.length} · +${target.points}`);
+      } else if (diff < -catchDepth) {
+        target.missed = true;
+      }
+    });
+
     const position = 1 + riders.slice(1).filter((rider) => rider.progress > player.progress).length;
     ui.position.innerHTML = `${position}<small>${position === 1 ? "ST" : position === 2 ? "ND" : position === 3 ? "RD" : "TH"}</small>`;
     ui.speed.textContent = String(Math.round(player.speed * .58)).padStart(2, "0");
@@ -1183,6 +1260,7 @@
     });
     obstacles.forEach(drawObstacle);
     stars.forEach(drawStar);
+    targets.forEach(drawTarget);
     drawRiders();
     if (hitFlash > 0) {
       ctx.fillStyle = `rgba(255,118,81,${hitFlash * .45})`;

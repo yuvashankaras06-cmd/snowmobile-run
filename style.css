@@ -227,6 +227,22 @@ button { color: inherit; font: inherit; }
   box-shadow: 0 0 9px rgba(117, 240, 209, .95);
 }
 
+.target-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+  color: var(--cyan);
+  font: 500 7px "DM Mono", Consolas, monospace;
+  letter-spacing: 1px;
+}
+
+.target-counter strong {
+  color: #ffd45e;
+  font: 700 12px "Barlow Condensed", Impact, sans-serif;
+  letter-spacing: .4px;
+}
+
 .course-note {
   position: absolute;
   top: 205px;
