@@ -12,6 +12,9 @@
     lapProgress: document.getElementById("lapProgress"),
     speedProgress: document.getElementById("speedProgress"),
     boostProgress: document.getElementById("boostProgress"),
+    traction: document.getElementById("traction"),
+    tractionProgress: document.getElementById("tractionProgress"),
+    surfaceLabel: document.getElementById("surfaceLabel"),
     message: document.getElementById("courseMessage"),
     startPanel: document.getElementById("startPanel"),
     finishPanel: document.getElementById("finishPanel"),
@@ -23,7 +26,7 @@
   const courseLength = 5200;
   const maxSpeed = 360;
   const riders = [
-    { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, lean: 0 },
+    { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, lateralVelocity: 0, lean: 0, traction: 100 },
     { name: "NOVA", color: "#f6d34a", x: -.22, progress: 0, speed: 0, boost: 0 },
     { name: "FROST", color: "#59bfff", x: .21, progress: 0, speed: 0, boost: 0 },
     { name: "ACE", color: "#bb8bff", x: .43, progress: 0, speed: 0, boost: 0 },
@@ -70,7 +73,9 @@
       rider.x = [0, -.22, .21, .43][index];
       rider.boost = index === 0 ? 100 : 0;
       rider.steering = 0;
+      rider.lateralVelocity = 0;
       rider.lean = 0;
+      rider.traction = 100;
     });
     for (let i = 0; i < 38; i++) {
       obstacles.push({
@@ -89,6 +94,36 @@
 
   function trackCurve(progress) {
     return Math.sin(progress / 620) * .34 + Math.sin(progress / 1370 + 1.3) * .17 + Math.sin(progress / 315 + .8) * .045;
+  }
+
+  function playerLookAhead() {
+    const horizon = height * .29;
+    const bottom = height + 55;
+    const perspective = clamp((height * .79 - horizon) / (bottom - horizon), 0, 1.25);
+    return perspective * 1100 - 250;
+  }
+
+  function icePatchAt(index) {
+    return { progress: index * 460 + 210, lane: Math.sin(index * 12.9898) * .48 };
+  }
+
+  function surfaceAt(progress, riderX) {
+    const sampleProgress = progress + playerLookAhead();
+    const road = roadAt(sampleProgress);
+    const riderOffset = riderX * Math.min(width * .26, road.width * .45);
+    const firstPatch = Math.floor((sampleProgress - 210) / 460) - 1;
+    const scale = clamp(road.t, .12, 1);
+
+    for (let index = firstPatch; index <= firstPatch + 2; index++) {
+      if (index < 0) continue;
+      const patch = icePatchAt(index);
+      const patchOffset = patch.lane * road.width * .31;
+      const patchWidth = road.width * (.055 + scale * .08);
+      if (Math.abs(sampleProgress - patch.progress) < 18 + scale * 12 && Math.abs(riderOffset - patchOffset) < patchWidth) {
+        return "ICE";
+      }
+    }
+    return "POWDER";
   }
 
   function roadAt(progress) {
@@ -330,11 +365,11 @@
     const first = Math.max(0, Math.floor((cameraProgress - 100) / 460));
     const last = Math.ceil((cameraProgress + 1050) / 460);
     for (let index = first; index <= last; index++) {
-      const progress = index * 460 + 210;
+      const patch = icePatchAt(index);
+      const progress = patch.progress;
       const road = roadAt(progress);
       if (road.t < .12 || road.t > 1.12) continue;
-      const lane = Math.sin(index * 12.9898) * .48;
-      const x = road.center + lane * road.width * .31;
+      const x = road.center + patch.lane * road.width * .31;
       const scale = clamp(road.t, .12, 1);
       const patchWidth = road.width * (.055 + scale * .08);
       const patchHeight = 2 + scale * 13;
@@ -622,8 +657,9 @@
       const distance = rider.progress - cameraProgress;
       if (!rider.player && (distance < -130 || distance > 1050)) return;
       const road = roadAt(rider.progress);
+      const playerRoad = rider.player ? roadAt(rider.progress + playerLookAhead()) : road;
       const x = rider.player
-        ? width * .5 + rider.x * Math.min(width * .26, road.width * .45)
+        ? playerRoad.center + rider.x * Math.min(width * .26, playerRoad.width * .45)
         : road.center + rider.x * road.width * .43;
       const y = rider.player ? height * .79 : road.y - 9 * road.t;
       const scale = rider.player ? clamp(width / 1000, .72, 1.12) : clamp(.22 + road.t * .75, .24, .86);
@@ -647,6 +683,11 @@
     const accelerating = keys.has("ArrowUp") || keys.has("w") || keys.has("W");
     const braking = keys.has("ArrowDown") || keys.has("s") || keys.has("S");
     const boosting = keys.has(" ") && player.boost > 0;
+    const surface = surfaceAt(player.progress, player.x);
+    const targetTraction = surface === "ICE" ? 38 : 100;
+    player.traction += (targetTraction - player.traction) * Math.min(1, dt * (targetTraction < player.traction ? 7 : 3));
+    const grip = player.traction / 100;
+
     player.speed += (accelerating ? 190 : 0) * dt;
     if (!accelerating) player.speed -= (20 + player.speed * .09) * dt;
     if (braking) player.speed -= (260 + player.speed * .24) * dt;
@@ -658,10 +699,12 @@
     }
     player.speed = clamp(player.speed, 0, maxSpeed + (boosting ? 90 : 0));
     const steeringInput = (right ? 1 : 0) - (left ? 1 : 0);
-    player.steering += (steeringInput - player.steering) * Math.min(1, dt * (steeringInput ? 7 : 4));
-    player.x += player.steering * (.48 + player.speed / 430) * dt;
+    player.steering += (steeringInput - player.steering) * Math.min(1, dt * (steeringInput ? 3 + grip * 5 : 1.2 + grip * 3));
+    const turnSpeed = player.steering * (.48 + player.speed / 430) * (.55 + grip * .45);
+    player.lateralVelocity += (turnSpeed - player.lateralVelocity) * Math.min(1, dt * (1.2 + grip * 7));
+    player.x += player.lateralVelocity * dt;
     player.x = clamp(player.x, -.95, .95);
-    player.lean += (player.steering * .22 - player.lean) * Math.min(1, dt * 8);
+    player.lean += (player.lateralVelocity * .2 - player.lean) * Math.min(1, dt * 8);
     player.progress += player.speed * dt;
     cameraProgress = player.progress;
     roadOffset += player.speed * dt;
@@ -693,6 +736,10 @@
     ui.lapProgress.style.width = `${clamp((player.progress / courseLength) * 100, 0, 100)}%`;
     ui.speedProgress.style.width = `${clamp((player.speed / (maxSpeed + 90)) * 100, 0, 100)}%`;
     ui.boostProgress.style.width = `${player.boost}%`;
+    ui.traction.textContent = `${Math.round(player.traction)}%`;
+    ui.tractionProgress.style.width = `${player.traction}%`;
+    ui.tractionProgress.classList.toggle("is-low", surface === "ICE");
+    ui.surfaceLabel.textContent = surface === "ICE" ? "ICE · LOW GRIP" : "POWDER · HIGH GRIP";
     if (elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
     if (player.progress >= courseLength) finishRace(position);
   }
