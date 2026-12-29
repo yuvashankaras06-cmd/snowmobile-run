@@ -88,18 +88,21 @@
       rider.slide = 0;
       rider.traction = 100;
     });
-    const obstacleKinds = ["rock", "ice", "barrier", "tree"];
-    for (let i = 0; i < 38; i++) {
-      const kind = obstacleKinds[i % obstacleKinds.length];
-      const barrierLane = Math.floor(i / obstacleKinds.length) % 2 === 0 ? 0 : .42;
-      const lane = i % obstacleKinds.length === 2
-        ? barrierLane
-        : [-.68, .53, barrierLane, -.4][i % obstacleKinds.length] + rand(-.09, .09);
+    const obstacleLayout = [
+      ["rock", -.68], ["ice", .53], ["barrier", 0], ["tree", -.4],
+      ["rock", .68], ["ice", -.5], ["barrier", .42], ["tree", .35],
+      ["ice", -.62], ["rock", .48], ["tree", -.3], ["barrier", -.38],
+      ["rock", .62], ["ice", -.42], ["barrier", .35], ["tree", .52],
+      ["ice", .58], ["rock", -.55], ["tree", .28], ["barrier", -.42],
+      ["rock", -.62], ["ice", .46],
+    ];
+    for (let i = 0; i < obstacleLayout.length; i++) {
+      const [kind, lane] = obstacleLayout[i];
       obstacles.push({
-        progress: playerLookAhead() + 100 + i * 125 + rand(-30, 30),
+        progress: playerLookAhead() + 140 + i * 215,
         x: lane,
         kind,
-        radius: rand(.78, 1.18),
+        radius: [.88, 1.02, .94, 1.08][i % 4],
         hitWidth: kind === "barrier" ? .055 : kind === "tree" ? .04 : .025,
         passed: false,
       });
@@ -121,7 +124,14 @@
   }
 
   function trackCurve(progress) {
-    return Math.sin(progress / 620) * .34 + Math.sin(progress / 1370 + 1.3) * .17 + Math.sin(progress / 315 + .8) * .045;
+    const firstTurn = smoothStep(650, 1300, progress);
+    const secondTurn = smoothStep(2200, 2850, progress);
+    return .34 * (firstTurn - secondTurn);
+  }
+
+  function smoothStep(start, end, value) {
+    const t = clamp((value - start) / (end - start), 0, 1);
+    return t * t * (3 - 2 * t);
   }
 
   function playerLookAhead() {
