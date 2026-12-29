@@ -29,6 +29,8 @@
 
   const keys = new Set();
   const courseLength = 5200;
+  const raceTimeLimit = 60;
+  const collisionPenalty = 50;
   const maxSpeed = 360;
   const checkpoints = [
     { progress: 1550 },
@@ -51,6 +53,7 @@
   let dpr = 1;
   let lastFrame = 0;
   let elapsed = 0;
+  let timeRemaining = raceTimeLimit;
   let gameState = "ready";
   let cameraProgress = 0;
   let roadOffset = 0;
@@ -79,6 +82,9 @@
 
   function reset() {
     elapsed = 0;
+    timeRemaining = raceTimeLimit;
+    ui.timer.textContent = formatTime(timeRemaining);
+    ui.timer.classList.remove("is-low");
     cameraProgress = 0;
     roadOffset = 0;
     hitFlash = 0;
@@ -87,7 +93,10 @@
     ui.checkpointStatus.textContent = "CP 0/2 · SECTION 1";
     ui.checkpointMarkers.forEach((marker) => marker.classList.remove("is-reached"));
     ui.lapProgress.parentElement.setAttribute("aria-valuenow", "0");
+    ui.lapProgress.style.width = "0%";
+    ui.lapPercent.textContent = "0%";
     stars.length = 0;
+    score = 0;
     ui.score.textContent = "00000";
     obstacles.length = 0;
     riders.forEach((rider, index) => {
@@ -897,6 +906,7 @@
   function update(dt) {
     if (gameState !== "racing") return;
     elapsed += dt;
+    timeRemaining = Math.max(0, timeRemaining - dt);
     messageTimer = Math.max(0, messageTimer - dt);
     const player = riders[0];
     const left = keys.has("ArrowLeft") || keys.has("a") || keys.has("A");
@@ -978,15 +988,19 @@
 
       if (!obstacle.passed && Math.abs(diff) < hitDepth && Math.abs(playerOffset - obstacleOffset) < hitWidth) {
         obstacle.passed = true;
+        const pointsLost = Math.min(score, collisionPenalty);
+        score -= pointsLost;
+        ui.score.textContent = String(score).padStart(5, "0");
         player.speed *= obstacle.kind === "barrier" ? .4 : obstacle.kind === "ice" ? .62 : .52;
         if (obstacle.kind === "ice") {
           player.traction = Math.min(player.traction, 24);
           player.lateralVelocity += player.x < obstacle.x ? -.22 : .22;
         }
         hitFlash = .32;
-        announce(obstacle.kind === "barrier"
+        const obstacleName = obstacle.kind === "barrier"
           ? "WOODEN BARRIER!"
-          : obstacle.kind === "ice" ? "ICE BLOCK HIT!" : "ROCK COLLISION!");
+          : obstacle.kind === "ice" ? "ICE BLOCK HIT!" : "ROCK COLLISION!";
+        announce(`${obstacleName} ${pointsLost ? `-${pointsLost} PTS` : "SCORE AT ZERO"}`);
       }
       if (diff < -hitDepth) obstacle.passed = true;
     });
@@ -1014,7 +1028,8 @@
     const position = 1 + riders.slice(1).filter((rider) => rider.progress > player.progress).length;
     ui.position.innerHTML = `${position}<small>${position === 1 ? "ST" : position === 2 ? "ND" : position === 3 ? "RD" : "TH"}</small>`;
     ui.speed.textContent = String(Math.round(player.speed * .58)).padStart(2, "0");
-    ui.timer.textContent = formatTime(elapsed);
+    ui.timer.textContent = formatTime(timeRemaining);
+    ui.timer.classList.toggle("is-low", timeRemaining <= 10);
     const progressPercent = clamp((player.progress / courseLength) * 100, 0, 100);
     ui.lapProgress.style.width = `${progressPercent}%`;
     ui.lapProgress.parentElement.setAttribute("aria-valuenow", String(Math.floor(progressPercent)));
@@ -1028,7 +1043,11 @@
       ? "ICE · LOW GRIP"
       : player.traction < 94 ? "POWDER · GRIP RETURNING" : "POWDER · HIGH GRIP";
     if (messageTimer <= 0 && elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
-    if (player.progress >= courseLength && checkpointsReached === checkpoints.length) finishRace(position);
+    if (player.progress >= courseLength && checkpointsReached === checkpoints.length) {
+      finishRace(position);
+    } else if (timeRemaining <= 0) {
+      timeOutRace();
+    }
   }
 
   function announce(message) {
@@ -1046,7 +1065,7 @@
     gameState = "finished";
     const title = position === 1 ? "FIRST PLACE." : `${position}${position === 2 ? "ND" : position === 3 ? "RD" : "TH"} PLACE.`;
     ui.finishTitle.textContent = title;
-    ui.finishCopy.textContent = `You crossed the line in ${formatTime(elapsed)}. ${position === 1 ? "The mountain knows your name." : "There's always another run."}`;
+    ui.finishCopy.textContent = `You finished in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left and scored ${score} points. ${position === 1 ? "The mountain knows your name." : "There's always another run."}`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "FINISH LINE";
     try {
@@ -1058,6 +1077,15 @@
     } catch (error) {
       ui.bestTime.textContent = "—";
     }
+  }
+
+  function timeOutRace() {
+    gameState = "finished";
+    ui.finishTitle.textContent = "TIME EXPIRED.";
+    const progressPercent = Math.floor(clamp((riders[0].progress / courseLength) * 100, 0, 100));
+    ui.finishCopy.textContent = `You reached ${progressPercent}% and scored ${score} points. Collect stars and avoid collisions to finish in time.`;
+    ui.finishPanel.hidden = false;
+    ui.message.textContent = "TIME EXPIRED";
   }
 
   function draw(dt) {
