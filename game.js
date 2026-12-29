@@ -21,6 +21,7 @@
     checkpointStatus: document.getElementById("checkpointStatus"),
     checkpointMarkers: Array.from(document.querySelectorAll("[data-checkpoint-marker]")),
     targetCount: document.getElementById("targetCount"),
+    targetIndicators: Array.from(document.querySelectorAll("[data-target-indicator]")),
     levelNumber: document.getElementById("levelNumber"),
     levelName: document.getElementById("levelName"),
     message: document.getElementById("courseMessage"),
@@ -157,6 +158,15 @@
     });
   }
 
+  function setTargetIndicator(index, state) {
+    const indicator = ui.targetIndicators[index];
+    if (!indicator) return;
+    indicator.classList.toggle("is-collected", state === "collected");
+    indicator.classList.toggle("is-missed", state === "missed");
+    const status = state === "collected" ? "collected" : state === "missed" ? "missed" : "not collected";
+    indicator.setAttribute("aria-label", `Target ${index + 1} ${status}`);
+  }
+
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
@@ -189,6 +199,7 @@
     targets.length = 0;
     targetsCollected = 0;
     ui.targetCount.textContent = `0/${levels[levelIndex].targets.length}`;
+    ui.targetIndicators.forEach((_, index) => setTargetIndicator(index, "pending"));
     levels[levelIndex].targets.forEach((target) => {
       targets.push({ ...target, points: 250, collected: false, missed: false });
     });
@@ -1255,7 +1266,7 @@
       }
     });
 
-    targets.forEach((target) => {
+    targets.forEach((target, index) => {
       if (target.collected || target.missed) return;
       const diff = target.progress - playerWorldProgress;
       const targetRoad = roadAt(target.progress);
@@ -1266,12 +1277,14 @@
       if (Math.abs(diff) < catchDepth && Math.abs(playerOffset - targetOffset) < catchWidth) {
         target.collected = true;
         targetsCollected++;
+        setTargetIndicator(index, "collected");
         score += target.points;
         ui.score.textContent = String(score).padStart(5, "0");
         ui.targetCount.textContent = `${targetsCollected}/${targets.length}`;
         announce(`TARGET ${targetsCollected}/${targets.length} · +${target.points}`);
       } else if (diff < -catchDepth) {
         target.missed = true;
+        setTargetIndicator(index, "missed");
       }
     });
 
@@ -1325,7 +1338,7 @@
       gameState = "levelComplete";
       ui.levelCompleteKicker.textContent = `LEVEL ${String(levelIndex + 1).padStart(2, "0")} COMPLETE`;
       ui.levelCompleteScore.textContent = String(score).padStart(5, "0");
-      ui.levelCompleteCopy.textContent = `Course cleared in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left. The glacier awaits.`;
+      ui.levelCompleteCopy.textContent = `Course cleared in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left. Targets: ${targetsCollected}/${targets.length}; score: ${score}. The glacier awaits.`;
       ui.levelCompletePanel.hidden = false;
       ui.message.textContent = "LEVEL COMPLETE";
       return;
@@ -1334,7 +1347,8 @@
     gameState = "finished";
     const title = position === 1 ? "FIRST PLACE." : `${position}${position === 2 ? "ND" : position === 3 ? "RD" : "TH"} PLACE.`;
     ui.finishTitle.textContent = title;
-    ui.finishCopy.textContent = `You finished in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left and scored ${score} points. ${position === 1 ? "The mountain knows your name." : "There's always another run."}`;
+    const progressPercent = Math.floor(clamp((riders[0].progress / courseLength) * 100, 0, 100));
+    ui.finishCopy.textContent = `You finished at ${progressPercent}% with ${targetsCollected}/${targets.length} targets, ${score} points, and ${formatTime(timeRemaining)} remaining. ${position === 1 ? "The mountain knows your name." : "There's always another run."}`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "FINISH LINE";
   }
@@ -1343,7 +1357,7 @@
     gameState = "finished";
     ui.finishTitle.textContent = "TIME EXPIRED.";
     const progressPercent = Math.floor(clamp((riders[0].progress / courseLength) * 100, 0, 100));
-    ui.finishCopy.textContent = `You reached ${progressPercent}% and scored ${score} points. Collect stars and avoid collisions to finish in time.`;
+    ui.finishCopy.textContent = `You reached ${progressPercent}%, collected ${targetsCollected}/${targets.length} targets, and scored ${score} points with ${formatTime(timeRemaining)} remaining. Collect stars and avoid collisions to finish in time.`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "TIME EXPIRED";
   }

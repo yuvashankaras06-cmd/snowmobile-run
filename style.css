@@ -231,10 +231,32 @@ button { color: inherit; font: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
   margin-top: 5px;
   color: var(--cyan);
   font: 500 7px "DM Mono", Consolas, monospace;
   letter-spacing: 1px;
+}
+
+.target-indicators { display: flex; gap: 2px; }
+.target-indicator {
+  min-width: 17px;
+  padding: 2px 3px;
+  border: 1px solid rgba(102, 225, 255, .42);
+  border-radius: 2px;
+  color: #b9d8e5;
+  text-align: center;
+  transition: color .2s, border-color .2s, background .2s;
+}
+.target-indicator.is-collected {
+  border-color: #75f0d1;
+  background: rgba(117, 240, 209, .18);
+  color: #a6ffe9;
+}
+.target-indicator.is-missed {
+  border-color: rgba(207, 224, 233, .2);
+  background: rgba(207, 224, 233, .08);
+  color: rgba(207, 224, 233, .52);
 }
 
 .target-counter strong {
@@ -442,6 +464,8 @@ kbd {
   .hud-sub { font-size: 7px; }
   .speed-readout > span { font-size: 7px; }
   .traction-card .hud-sub { font-size: 6px; letter-spacing: .3px; }
+  .target-counter { gap: 2px; letter-spacing: .5px; }
+  .target-indicator { min-width: 15px; padding: 2px 2px; }
   .course-note { top: 242px; right: 17px; font-size: 7px; letter-spacing: .8px; }
   .start-panel { top: 48%; left: 26px; }
   h1 { font-size: clamp(66px, 14vw, 94px); }
