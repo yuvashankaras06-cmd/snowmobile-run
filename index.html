@@ -44,8 +44,8 @@
       </div>
       <div class="hud-card level-card">
         <span class="hud-caption">LEVEL</span>
-        <strong>01</strong>
-        <span class="hud-sub">2-STEP S-TURN</span>
+        <strong id="levelNumber">01</strong>
+        <span class="hud-sub" id="levelName">2-STEP S-TURN</span>
       </div>
       <div class="hud-card progress-card">
         <div class="progress-heading"><span class="hud-caption">PROGRESS</span><strong id="lapPercent">0%</strong></div>
@@ -63,9 +63,20 @@
     <section class="start-panel" id="startPanel">
       <div class="panel-kicker">FRESH TRACKS. FAST LINES.</div>
       <h1>OWN THE<br><span>DOWNHILL.</span></h1>
-      <p>Beat the 60-second clock. Collect stars for +100 points and dodge collisions (-50).</p>
+      <p>Beat the countdown. Collect stars for +100 points and dodge collisions (-50).</p>
       <button class="primary-button" id="startButton" type="button">START YOUR RUN <span>↗</span></button>
       <div class="key-hint"><kbd>←</kbd><kbd>→</kbd> STEER <i></i> <kbd>↑</kbd> ACCELERATE <i></i> <kbd>↓</kbd> BRAKE <i></i> <kbd>SPACE</kbd> BOOST</div>
+    </section>
+
+    <section class="finish-panel level-complete-panel" id="levelCompletePanel" hidden>
+      <div class="panel-kicker" id="levelCompleteKicker">LEVEL 01 COMPLETE</div>
+      <h2>LEVEL<br>COMPLETE.</h2>
+      <div class="completion-score">
+        <span>SCORE</span>
+        <strong id="levelCompleteScore">00000</strong>
+      </div>
+      <p id="levelCompleteCopy">You cleared the first course. The glacier awaits.</p>
+      <button class="primary-button" id="continueButton" type="button">CONTINUE TO LEVEL 02 <span>↗</span></button>
     </section>
 
     <div class="finish-panel" id="finishPanel" hidden>

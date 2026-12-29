@@ -346,6 +346,25 @@ kbd {
 .finish-panel h2 { font-size: clamp(48px, 8vw, 76px); }
 .finish-panel > p { margin: 18px auto 22px; }
 .finish-panel .primary-button { justify-content: center; }
+.level-complete-panel .primary-button { min-width: 240px; }
+.completion-score {
+  display: grid;
+  gap: 4px;
+  width: min(210px, 100%);
+  margin: 22px auto 12px;
+  padding: 11px;
+  border: 1px solid rgba(214, 243, 255, .24);
+  background: rgba(102, 225, 255, .08);
+}
+.completion-score span {
+  color: #bad5e3;
+  font: 9px "DM Mono", Consolas, monospace;
+  letter-spacing: 1.5px;
+}
+.completion-score strong {
+  color: #ffd45e;
+  font: 700 36px/.95 "Barlow Condensed", Impact, sans-serif;
+}
 
 .boost-meter {
   position: absolute;

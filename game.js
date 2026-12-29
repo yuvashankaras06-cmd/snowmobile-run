@@ -20,25 +20,69 @@
     surfaceLabel: document.getElementById("surfaceLabel"),
     checkpointStatus: document.getElementById("checkpointStatus"),
     checkpointMarkers: Array.from(document.querySelectorAll("[data-checkpoint-marker]")),
+    levelNumber: document.getElementById("levelNumber"),
+    levelName: document.getElementById("levelName"),
     message: document.getElementById("courseMessage"),
     startPanel: document.getElementById("startPanel"),
+    levelCompletePanel: document.getElementById("levelCompletePanel"),
+    levelCompleteKicker: document.getElementById("levelCompleteKicker"),
+    levelCompleteScore: document.getElementById("levelCompleteScore"),
+    levelCompleteCopy: document.getElementById("levelCompleteCopy"),
     finishPanel: document.getElementById("finishPanel"),
     finishTitle: document.getElementById("finishTitle"),
     finishCopy: document.getElementById("finishCopy"),
   };
 
   const keys = new Set();
-  const courseLength = 5200;
-  const raceTimeLimit = 60;
+  const levels = [
+    {
+      name: "2-STEP S-TURN",
+      courseLength: 5200,
+      timeLimit: 60,
+      checkpoints: [{ progress: 1550 }, { progress: 3150 }],
+      turns: [
+        { start: 650, end: 1300, amount: .34 },
+        { start: 2200, end: 2850, amount: -.34 },
+      ],
+      obstacles: [
+        ["rock", -.68], ["ice", .53], ["barrier", 0], ["tree", -.4],
+        ["rock", .68], ["ice", -.5], ["barrier", .42], ["tree", .35],
+        ["ice", -.62], ["rock", .48], ["tree", -.3], ["barrier", -.38],
+        ["rock", .62], ["ice", -.42], ["barrier", .35], ["tree", .52],
+        ["ice", .58], ["rock", -.55], ["tree", .28], ["barrier", -.42],
+        ["rock", -.62], ["ice", .46],
+      ],
+      starCount: 21,
+    },
+    {
+      name: "GLACIER CHICANE",
+      courseLength: 6200,
+      timeLimit: 70,
+      checkpoints: [{ progress: 1750 }, { progress: 4050 }],
+      turns: [
+        { start: 400, end: 950, amount: .36 },
+        { start: 1550, end: 2150, amount: -.72 },
+        { start: 2900, end: 3500, amount: .72 },
+        { start: 4350, end: 4950, amount: -.36 },
+      ],
+      obstacles: [
+        ["ice", -.55], ["rock", .48], ["barrier", .2], ["tree", -.35],
+        ["rock", .68], ["ice", -.18], ["tree", .52], ["barrier", -.5],
+        ["ice", .62], ["rock", -.45], ["barrier", .4], ["tree", -.12],
+        ["rock", .3], ["ice", -.62], ["tree", .48], ["barrier", -.35],
+        ["ice", .16], ["rock", -.5], ["barrier", .55], ["tree", .25],
+        ["rock", -.62], ["ice", .45], ["barrier", -.2], ["tree", .6],
+        ["ice", -.4], ["rock", .58],
+      ],
+      starCount: 25,
+    },
+  ];
+  let levelIndex = 0;
+  let courseLength = levels[0].courseLength;
+  let raceTimeLimit = levels[0].timeLimit;
+  let checkpoints = levels[0].checkpoints;
   const collisionPenalty = 50;
   const maxSpeed = 360;
-  const checkpoints = [
-    { progress: 1550 },
-    { progress: 3150 },
-  ];
-  ui.checkpointMarkers.forEach((marker, index) => {
-    if (checkpoints[index]) marker.style.left = `${(checkpoints[index].progress / courseLength) * 100}%`;
-  });
   const riders = [
     { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, yawRate: 0, heading: 0, lateralVelocity: 0, slide: 0, traction: 100 },
     { name: "NOVA", color: "#f6d34a", x: -.22, progress: 0, speed: 0, boost: 0 },
@@ -67,6 +111,20 @@
   const rand = (min, max) => min + Math.random() * (max - min);
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
+  function configureLevel() {
+    const level = levels[levelIndex];
+    courseLength = level.courseLength;
+    raceTimeLimit = level.timeLimit;
+    checkpoints = level.checkpoints;
+    ui.levelNumber.textContent = String(levelIndex + 1).padStart(2, "0");
+    ui.levelName.textContent = level.name;
+    ui.checkpointMarkers.forEach((marker, index) => {
+      const checkpoint = checkpoints[index];
+      marker.style.display = checkpoint ? "" : "none";
+      if (checkpoint) marker.style.left = `${(checkpoint.progress / courseLength) * 100}%`;
+    });
+  }
+
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
@@ -80,7 +138,7 @@
     }
   }
 
-  function reset() {
+  function reset(preserveScore = false) {
     elapsed = 0;
     timeRemaining = raceTimeLimit;
     ui.timer.textContent = formatTime(timeRemaining);
@@ -90,14 +148,14 @@
     hitFlash = 0;
     messageTimer = 0;
     checkpointsReached = 0;
-    ui.checkpointStatus.textContent = "CP 0/2 · SECTION 1";
+    ui.checkpointStatus.textContent = `CP 0/${checkpoints.length} · SECTION 1`;
     ui.checkpointMarkers.forEach((marker) => marker.classList.remove("is-reached"));
     ui.lapProgress.parentElement.setAttribute("aria-valuenow", "0");
     ui.lapProgress.style.width = "0%";
     ui.lapPercent.textContent = "0%";
     stars.length = 0;
-    score = 0;
-    ui.score.textContent = "00000";
+    if (!preserveScore) score = 0;
+    ui.score.textContent = String(score).padStart(5, "0");
     obstacles.length = 0;
     riders.forEach((rider, index) => {
       rider.progress = 0;
@@ -111,14 +169,7 @@
       rider.slide = 0;
       rider.traction = 100;
     });
-    const obstacleLayout = [
-      ["rock", -.68], ["ice", .53], ["barrier", 0], ["tree", -.4],
-      ["rock", .68], ["ice", -.5], ["barrier", .42], ["tree", .35],
-      ["ice", -.62], ["rock", .48], ["tree", -.3], ["barrier", -.38],
-      ["rock", .62], ["ice", -.42], ["barrier", .35], ["tree", .52],
-      ["ice", .58], ["rock", -.55], ["tree", .28], ["barrier", -.42],
-      ["rock", -.62], ["ice", .46],
-    ];
+    const obstacleLayout = levels[levelIndex].obstacles;
     for (let i = 0; i < obstacleLayout.length; i++) {
       const [kind, lane] = obstacleLayout[i];
       obstacles.push({
@@ -131,7 +182,7 @@
       });
     }
     const starLanes = [0, -.5, .25, .62, -.16, -.62, .42, .12];
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < levels[levelIndex].starCount; i++) {
       stars.push({
         progress: playerLookAhead() + 135 + i * 230 + rand(-16, 16),
         x: starLanes[i % starLanes.length] + rand(-.07, .07),
@@ -140,6 +191,7 @@
       });
     }
     ui.startPanel.classList.add("is-hidden");
+    ui.levelCompletePanel.hidden = true;
     ui.finishPanel.hidden = true;
     gameShell.classList.remove("is-ready");
     gameState = "racing";
@@ -147,9 +199,10 @@
   }
 
   function trackCurve(progress) {
-    const firstTurn = smoothStep(650, 1300, progress);
-    const secondTurn = smoothStep(2200, 2850, progress);
-    return .34 * (firstTurn - secondTurn);
+    return levels[levelIndex].turns.reduce(
+      (curve, turn) => curve + turn.amount * smoothStep(turn.start, turn.end, progress),
+      0
+    );
   }
 
   function smoothStep(start, end, value) {
@@ -970,10 +1023,10 @@
       const nextSection = checkpointsReached < checkpoints.length
         ? `SECTION ${checkpointsReached + 1}`
         : "FINISH UNLOCKED";
-      ui.checkpointStatus.textContent = `CP ${checkpointsReached}/2 · ${nextSection}`;
+      ui.checkpointStatus.textContent = `CP ${checkpointsReached}/${checkpoints.length} · ${nextSection}`;
       const marker = ui.checkpointMarkers[checkpointsReached - 1];
       if (marker) marker.classList.add("is-reached");
-      announce(`CHECKPOINT ${checkpointsReached}/2`);
+      announce(`CHECKPOINT ${checkpointsReached}/${checkpoints.length}`);
     }
 
     obstacles.forEach((obstacle) => {
@@ -1062,12 +1115,6 @@
   }
 
   function finishRace(position) {
-    gameState = "finished";
-    const title = position === 1 ? "FIRST PLACE." : `${position}${position === 2 ? "ND" : position === 3 ? "RD" : "TH"} PLACE.`;
-    ui.finishTitle.textContent = title;
-    ui.finishCopy.textContent = `You finished in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left and scored ${score} points. ${position === 1 ? "The mountain knows your name." : "There's always another run."}`;
-    ui.finishPanel.hidden = false;
-    ui.message.textContent = "FINISH LINE";
     try {
       const best = Number(localStorage.getItem("powderRunBest"));
       if (!best || elapsed < best) {
@@ -1077,6 +1124,22 @@
     } catch (error) {
       ui.bestTime.textContent = "—";
     }
+    if (levelIndex < levels.length - 1) {
+      gameState = "levelComplete";
+      ui.levelCompleteKicker.textContent = `LEVEL ${String(levelIndex + 1).padStart(2, "0")} COMPLETE`;
+      ui.levelCompleteScore.textContent = String(score).padStart(5, "0");
+      ui.levelCompleteCopy.textContent = `Course cleared in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left. The glacier awaits.`;
+      ui.levelCompletePanel.hidden = false;
+      ui.message.textContent = "LEVEL COMPLETE";
+      return;
+    }
+
+    gameState = "finished";
+    const title = position === 1 ? "FIRST PLACE." : `${position}${position === 2 ? "ND" : position === 3 ? "RD" : "TH"} PLACE.`;
+    ui.finishTitle.textContent = title;
+    ui.finishCopy.textContent = `You finished in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left and scored ${score} points. ${position === 1 ? "The mountain knows your name." : "There's always another run."}`;
+    ui.finishPanel.hidden = false;
+    ui.message.textContent = "FINISH LINE";
   }
 
   function timeOutRace() {
@@ -1133,15 +1196,29 @@
 
   function start() {
     playBeep();
+    levelIndex = 0;
+    configureLevel();
     reset();
   }
 
+  function continueToNextLevel() {
+    if (gameState !== "levelComplete" || levelIndex >= levels.length - 1) return;
+    playBeep();
+    levelIndex++;
+    configureLevel();
+    reset(true);
+  }
+
+  configureLevel();
   window.addEventListener("resize", resize);
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(key)) event.preventDefault();
     keys.add(key);
-    if ((key === "Enter" || key === " ") && gameState !== "racing") start();
+    if (key === "Enter" || key === " ") {
+      if (gameState === "levelComplete") continueToNextLevel();
+      else if (gameState !== "racing") start();
+    }
   });
   window.addEventListener("keyup", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -1150,6 +1227,7 @@
   window.addEventListener("blur", () => keys.clear());
   document.getElementById("startButton").addEventListener("click", start);
   document.getElementById("restartButton").addEventListener("click", start);
+  document.getElementById("continueButton").addEventListener("click", continueToNextLevel);
   document.getElementById("soundButton").addEventListener("click", (event) => {
     soundOn = !soundOn;
     event.currentTarget.classList.toggle("is-muted", !soundOn);
@@ -1168,7 +1246,8 @@
     const key = controlKeys[control];
     const press = (event) => {
       event.preventDefault();
-      if (gameState !== "racing" && control === "boost") start();
+      if (control === "boost" && gameState === "levelComplete") continueToNextLevel();
+      else if (gameState !== "racing" && control === "boost") start();
       keys.add(key);
       button.classList.add("is-pressed");
     };
