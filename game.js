@@ -86,7 +86,7 @@
   }
 
   function trackCurve(progress) {
-    return Math.sin(progress / 720) * .26 + Math.sin(progress / 1510 + 1.3) * .22 + Math.sin(progress / 370 + .8) * .055;
+    return Math.sin(progress / 620) * .34 + Math.sin(progress / 1370 + 1.3) * .17 + Math.sin(progress / 315 + .8) * .045;
   }
 
   function roadAt(progress) {
@@ -256,23 +256,27 @@
       const road = roadAt(progress);
       points.push(road);
     }
-    const drawStrip = (side, factor, color) => {
-      ctx.fillStyle = color;
+    const drawShoulder = (side) => {
+      const shoulder = ctx.createLinearGradient(0, points[0].y, 0, points[points.length - 1].y);
+      shoulder.addColorStop(0, "#e6f6fb");
+      shoulder.addColorStop(1, "#a9d1df");
+      ctx.fillStyle = shoulder;
       ctx.beginPath();
       points.forEach((p, index) => {
-        const x = p.center + side * p.width * factor;
+        const x = p.center + side * p.width / 2;
         if (index === 0) ctx.moveTo(x, p.y);
         else ctx.lineTo(x, p.y);
       });
       for (let index = points.length - 1; index >= 0; index--) {
         const p = points[index];
-        ctx.lineTo(p.center + side * p.width * (factor - .022), p.y);
+        const bank = 10 + p.t * 18;
+        ctx.lineTo(p.center + side * (p.width / 2 + bank), p.y);
       }
       ctx.closePath();
       ctx.fill();
     };
-    drawStrip(1, .5, "#91b9c6");
-    drawStrip(-1, .5, "#91b9c6");
+    drawShoulder(-1);
+    drawShoulder(1);
     const track = ctx.createLinearGradient(0, points[0].y, 0, points[points.length - 1].y);
     track.addColorStop(0, "#f8fdff");
     track.addColorStop(.52, "#ffffff");
@@ -287,18 +291,6 @@
     ctx.closePath();
     ctx.fill();
 
-    [-.28, .28].forEach((offset) => {
-      ctx.beginPath();
-      points.forEach((p, index) => {
-        const x = p.center + p.width * offset;
-        if (index === 0) ctx.moveTo(x, p.y);
-        else ctx.lineTo(x, p.y);
-      });
-      ctx.strokeStyle = "rgba(109,185,210,.18)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    });
-
     [-1, 1].forEach((side) => {
       ctx.beginPath();
       points.forEach((p, index) => {
@@ -306,10 +298,21 @@
         if (index === 0) ctx.moveTo(x, p.y);
         else ctx.lineTo(x, p.y);
       });
-      ctx.strokeStyle = "rgba(113,181,202,.72)";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(63,137,161,.78)";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.beginPath();
+      points.forEach((p, index) => {
+        const x = p.center + side * (p.width / 2 + 2 + p.t * 3);
+        if (index === 0) ctx.moveTo(x, p.y);
+        else ctx.lineTo(x, p.y);
+      });
+      ctx.strokeStyle = "rgba(255,255,255,.96)";
+      ctx.lineWidth = 2 + points[points.length - 1].t * 2;
       ctx.stroke();
     });
+
+    drawIcePatches();
 
     for (let i = 0; i < 18; i++) {
       const progress = cameraProgress - 230 + i * 72 + ((roadOffset * .7) % 72);
@@ -318,6 +321,34 @@
       const markerHeight = 2 + road.t * 8;
       ctx.fillStyle = "rgba(116,162,177,.23)";
       ctx.fillRect(road.center - markerHeight * 6, road.y, markerHeight * 12, markerHeight);
+    }
+  }
+
+  function drawIcePatches() {
+    const first = Math.max(0, Math.floor((cameraProgress - 100) / 460));
+    const last = Math.ceil((cameraProgress + 1050) / 460);
+    for (let index = first; index <= last; index++) {
+      const progress = index * 460 + 210;
+      const road = roadAt(progress);
+      if (road.t < .12 || road.t > 1.12) continue;
+      const lane = Math.sin(index * 12.9898) * .48;
+      const x = road.center + lane * road.width * .31;
+      const scale = clamp(road.t, .12, 1);
+      const patchWidth = road.width * (.055 + scale * .08);
+      const patchHeight = 2 + scale * 13;
+      const ice = ctx.createLinearGradient(x - patchWidth, road.y, x + patchWidth, road.y);
+      ice.addColorStop(0, "rgba(131,207,229,.24)");
+      ice.addColorStop(.5, "rgba(112,197,222,.78)");
+      ice.addColorStop(1, "rgba(167,224,239,.3)");
+      ctx.fillStyle = ice;
+      ctx.beginPath();
+      ctx.ellipse(x, road.y - patchHeight * .12, patchWidth, patchHeight, Math.sin(index) * .08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.78)";
+      ctx.lineWidth = Math.max(.7, scale * 1.3);
+      ctx.beginPath();
+      ctx.ellipse(x - patchWidth * .12, road.y - patchHeight * .4, patchWidth * .56, patchHeight * .28, 0, Math.PI * 1.08, Math.PI * 1.85);
+      ctx.stroke();
     }
   }
 
