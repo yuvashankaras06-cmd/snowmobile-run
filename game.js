@@ -48,7 +48,11 @@
       iceWidth: 1,
       iceHeight: 1,
       iceTraction: 38,
+      iceMinimumTraction: 38,
+      iceSteerPenalty: 0,
       obstacleSpacing: 215,
+      movingHazardAmplitude: .27,
+      movingHazardFrequency: 1.25,
       turns: [
         { start: 650, end: 1300, amount: .34 },
         { start: 2200, end: 2850, amount: -.34 },
@@ -69,31 +73,35 @@
       courseLength: 6200,
       timeLimit: 70,
       checkpoints: [{ progress: 1750 }, { progress: 4050 }],
-      iceSpacing: 310,
-      iceOffset: 145,
-      iceLaneSpread: .6,
-      iceDepth: 34,
-      iceWidth: 1.35,
-      iceHeight: 1.55,
-      iceTraction: 20,
+      iceSpacing: 250,
+      iceOffset: 125,
+      iceLaneSpread: .66,
+      iceDepth: 42,
+      iceWidth: 1.5,
+      iceHeight: 1.8,
+      iceTraction: 14,
+      iceMinimumTraction: 6,
+      iceSteerPenalty: 12,
       obstacleSpacing: 180,
+      movingHazardAmplitude: .34,
+      movingHazardFrequency: 1.45,
       turns: [
-        { start: 300, end: 650, amount: .52 },
-        { start: 1250, end: 1650, amount: -1.04 },
-        { start: 2350, end: 2750, amount: 1.04 },
-        { start: 3450, end: 3850, amount: -1.04 },
-        { start: 4550, end: 4950, amount: .52 },
+        { start: 300, end: 580, amount: .58 },
+        { start: 1150, end: 1450, amount: -1.16 },
+        { start: 2200, end: 2500, amount: 1.16 },
+        { start: 3250, end: 3550, amount: -1.16 },
+        { start: 4300, end: 4600, amount: .58 },
       ],
       obstacles: [
         ["ice", -.55], ["rock", .48], ["barrier", .2], ["snowball", -.35],
-        ["rock", .68], ["ice", -.18], ["tree", .52], ["barrier", -.5],
+        ["rock", .68], ["ice", -.18], ["snowball", .52], ["barrier", -.5],
         ["ice", .62], ["rock", -.45], ["barrier", .4], ["snowball", -.12],
-        ["rock", .3], ["ice", -.62], ["tree", .48], ["barrier", -.35],
+        ["rock", .3], ["ice", -.62], ["snowball", .48], ["barrier", -.35],
         ["ice", .16], ["rock", -.5], ["barrier", .55], ["snowball", .25],
-        ["rock", -.62], ["ice", .45], ["barrier", -.2], ["tree", .6],
+        ["rock", -.62], ["ice", .45], ["barrier", -.2], ["snowball", .6],
         ["ice", -.4], ["rock", .58],
         ["barrier", .12], ["ice", -.62], ["snowball", .18], ["rock", -.28],
-        ["barrier", -.58], ["ice", .56], ["rock", -.08], ["tree", .42],
+        ["barrier", -.58], ["ice", .56], ["rock", -.08], ["snowball", .42],
       ],
       targets: [{ progress: 1000, x: .08 }, { progress: 4750, x: -.3 }],
       starCount: 25,
@@ -209,8 +217,8 @@
         radius: [.88, 1.02, .94, 1.08][i % 4],
         hitWidth: kind === "barrier" ? .055 : kind === "tree" ? .04 : kind === "snowball" ? .03 : .025,
         moving: kind === "snowball",
-        moveAmplitude: kind === "snowball" ? .27 : 0,
-        moveFrequency: kind === "snowball" ? 1.25 : 0,
+        moveAmplitude: kind === "snowball" ? levels[levelIndex].movingHazardAmplitude : 0,
+        moveFrequency: kind === "snowball" ? levels[levelIndex].movingHazardFrequency : 0,
         movePhase: i * 1.73,
         passed: false,
       });
@@ -1128,8 +1136,13 @@
     const accelerating = keys.has("ArrowUp") || keys.has("w") || keys.has("W");
     const braking = keys.has("ArrowDown") || keys.has("s") || keys.has("S");
     const boosting = keys.has(" ") && player.boost > 0;
+    const steeringInput = (right ? 1 : 0) - (left ? 1 : 0);
+    const level = levels[levelIndex];
     const surface = surfaceAt(player.progress, player.x);
-    const targetTraction = surface === "ICE" ? levels[levelIndex].iceTraction : 100;
+    const turnStress = Math.abs(steeringInput) * Math.min(1, player.speed / maxSpeed);
+    const targetTraction = surface === "ICE"
+      ? Math.max(level.iceMinimumTraction, level.iceTraction - level.iceSteerPenalty * turnStress)
+      : 100;
     player.traction += (targetTraction - player.traction) * Math.min(1, dt * (targetTraction < player.traction ? 7 : 3));
     const grip = player.traction / 100;
 
@@ -1147,7 +1160,6 @@
     }
     player.speed = clamp(player.speed, 0, maxSpeed + (boosting ? 90 : 0));
     const speedRatio = player.speed / maxSpeed;
-    const steeringInput = (right ? 1 : 0) - (left ? 1 : 0);
     player.steering += (steeringInput - player.steering) * Math.min(1, dt * (steeringInput ? 3 + grip * 5 : 1 + grip * 4));
     const steeringAuthority = .25 + grip * .75;
     const targetYawRate = player.steering * (.1 + speedRatio * .48) * steeringAuthority;
@@ -1278,7 +1290,7 @@
     ui.tractionProgress.style.width = `${player.traction}%`;
     ui.tractionProgress.classList.toggle("is-low", surface === "ICE");
     ui.surfaceLabel.textContent = surface === "ICE"
-      ? "ICE · LOW GRIP"
+      ? steeringInput && player.speed > maxSpeed * .4 ? "ICE · EASE OFF STEER" : "ICE · LOW GRIP"
       : player.traction < 94 ? "POWDER · GRIP RETURNING" : "POWDER · HIGH GRIP";
     if (messageTimer <= 0 && elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
     if (player.progress >= courseLength && checkpointsReached === checkpoints.length) {
