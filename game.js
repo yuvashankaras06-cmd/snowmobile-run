@@ -39,6 +39,7 @@
     resumeButton: document.getElementById("resumeButton"),
     restartRaceButton: document.getElementById("restartRaceButton"),
     pauseOverlay: document.getElementById("pauseOverlay"),
+    soundButton: document.getElementById("soundButton"),
   };
 
   const keys = new Set();
@@ -192,8 +193,18 @@
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     flakes.length = 0;
-    for (let i = 0; i < Math.max(55, Math.floor(width * height / 9500)); i++) {
-      flakes.push({ x: rand(0, width), y: rand(0, height), r: rand(.7, 2), drift: rand(-10, 10), fall: rand(18, 55), alpha: rand(.18, .65) });
+    const flakeCount = clamp(Math.round(width * height / 6200), 70, 280);
+    for (let i = 0; i < flakeCount; i++) {
+      flakes.push({
+        x: rand(0, width),
+        y: rand(0, height),
+        r: rand(.65, 2.5),
+        drift: rand(-14, 14),
+        fall: rand(20, 78),
+        depth: rand(.35, 1),
+        alpha: rand(.2, .72),
+        phase: rand(0, Math.PI * 2),
+      });
     }
   }
 
@@ -345,6 +356,31 @@
     return { center, width: widthAt, y, horizon, bottom, t: perspective };
   }
 
+  function drawAurora() {
+    ctx.save();
+    ctx.globalAlpha = .2;
+    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(24, height * .075);
+    const aurora = ctx.createLinearGradient(width * .12, 0, width * .84, height * .42);
+    aurora.addColorStop(0, "rgba(73,219,205,0)");
+    aurora.addColorStop(.35, "rgba(110,238,222,.72)");
+    aurora.addColorStop(.68, "rgba(137,216,255,.7)");
+    aurora.addColorStop(1, "rgba(110,219,211,0)");
+    ctx.strokeStyle = aurora;
+    ctx.beginPath();
+    ctx.moveTo(width * .08, height * .2);
+    ctx.bezierCurveTo(width * .28, height * .04, width * .42, height * .36, width * .63, height * .18);
+    ctx.bezierCurveTo(width * .78, height * .06, width * .88, height * .2, width * 1.05, height * .1);
+    ctx.stroke();
+    ctx.globalAlpha = .12;
+    ctx.lineWidth = Math.max(10, height * .025);
+    ctx.beginPath();
+    ctx.moveTo(width * -.04, height * .29);
+    ctx.bezierCurveTo(width * .22, height * .12, width * .5, height * .36, width * .77, height * .2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function paintBackground(dt) {
     const sky = ctx.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, "#94c5dc");
@@ -360,6 +396,7 @@
     ctx.fillStyle = sun;
     ctx.fillRect(width * .5, 0, width * .5, height * .5);
 
+    drawAurora();
     drawMountain(width * .13, height * .29, width * .35, height * .31, "#abcbd9", "#e7f6fb");
     drawMountain(width * .56, height * .30, width * .42, height * .39, "#a9c9d7", "#e8f7fc");
     drawMountain(width * .78, height * .32, width * .3, height * .25, "#c0dce6", "#f0fbff");
@@ -386,17 +423,31 @@
     drawForest();
     drawRoad();
     drawFences();
+    const speedFactor = gameState === "racing" ? riders[0].speed / maxSpeed : 0;
+    const gust = Math.sin(elapsed * .42) * 8;
     flakes.forEach((flake) => {
-      flake.x += flake.drift * dt;
-      flake.y += flake.fall * dt * (gameState === "racing" ? 1.8 : 1);
-      if (flake.y > height) { flake.y = -4; flake.x = rand(0, width); }
+      flake.x += (flake.drift + gust + speedFactor * 18) * flake.depth * dt;
+      flake.y += flake.fall * dt * (.7 + flake.depth * (gameState === "racing" ? 1.35 + speedFactor * .9 : .75));
+      if (flake.y > height + 4) { flake.y = -4; flake.x = rand(0, width); }
       if (flake.x < 0) flake.x = width;
       if (flake.x > width) flake.x = 0;
-      ctx.globalAlpha = flake.alpha;
+      const shimmer = .72 + Math.sin(elapsed * (1.4 + flake.depth) + flake.phase) * .28;
+      ctx.globalAlpha = flake.alpha * shimmer;
       ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (flake.r > 1.8) {
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = .65;
+        ctx.beginPath();
+        ctx.moveTo(flake.x - flake.r, flake.y);
+        ctx.lineTo(flake.x + flake.r, flake.y);
+        ctx.moveTo(flake.x, flake.y - flake.r);
+        ctx.lineTo(flake.x, flake.y + flake.r);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     });
     ctx.globalAlpha = 1;
   }
@@ -424,14 +475,27 @@
 
   function drawMountain(cx, base, peakWidth, peakHeight, color, snowColor) {
     const peakX = cx + Math.sin(cx * .017) * peakWidth * .08;
-    ctx.fillStyle = color;
+    const mountain = ctx.createLinearGradient(cx - peakWidth * .6, base - peakHeight * .35, cx + peakWidth * .5, base);
+    mountain.addColorStop(0, color);
+    mountain.addColorStop(1, "rgba(63,112,132,.58)");
+    ctx.fillStyle = mountain;
     ctx.beginPath();
     ctx.moveTo(cx - peakWidth * .62, base);
     ctx.lineTo(peakX, base - peakHeight);
     ctx.lineTo(cx + peakWidth * .61, base);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = snowColor;
+    ctx.fillStyle = "rgba(58,105,124,.12)";
+    ctx.beginPath();
+    ctx.moveTo(peakX, base - peakHeight);
+    ctx.lineTo(cx + peakWidth * .61, base);
+    ctx.lineTo(cx + peakWidth * .12, base - peakHeight * .04);
+    ctx.closePath();
+    ctx.fill();
+    const cap = ctx.createLinearGradient(peakX, base - peakHeight, cx + peakWidth * .1, base - peakHeight * .42);
+    cap.addColorStop(0, "#ffffff");
+    cap.addColorStop(1, snowColor);
+    ctx.fillStyle = cap;
     ctx.beginPath();
     ctx.moveTo(peakX, base - peakHeight);
     ctx.lineTo(peakX - peakWidth * .17, base - peakHeight * .57);
@@ -582,19 +646,39 @@
       const scale = clamp(road.t, .12, 1);
       const patchWidth = road.width * (.055 + scale * .08) * level.iceWidth;
       const patchHeight = (2 + scale * 13) * level.iceHeight;
+      ctx.save();
       const ice = ctx.createLinearGradient(x - patchWidth, road.y, x + patchWidth, road.y);
       ice.addColorStop(0, "rgba(131,207,229,.24)");
       ice.addColorStop(.5, "rgba(112,197,222,.78)");
       ice.addColorStop(1, "rgba(167,224,239,.3)");
       ctx.fillStyle = ice;
+      ctx.shadowColor = "rgba(106,221,245,.72)";
+      ctx.shadowBlur = 10 * scale;
       ctx.beginPath();
       ctx.ellipse(x, road.y - patchHeight * .12, patchWidth, patchHeight, Math.sin(index) * .08, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.strokeStyle = "rgba(255,255,255,.78)";
       ctx.lineWidth = Math.max(.7, scale * 1.3);
       ctx.beginPath();
       ctx.ellipse(x - patchWidth * .12, road.y - patchHeight * .4, patchWidth * .56, patchHeight * .28, 0, Math.PI * 1.08, Math.PI * 1.85);
       ctx.stroke();
+      ctx.strokeStyle = "rgba(226,252,255,.72)";
+      ctx.lineWidth = Math.max(.55, scale * .8);
+      ctx.beginPath();
+      ctx.moveTo(x - patchWidth * .28, road.y - patchHeight * .12);
+      ctx.lineTo(x - patchWidth * .08, road.y + patchHeight * .14);
+      ctx.lineTo(x + patchWidth * .02, road.y - patchHeight * .05);
+      ctx.lineTo(x + patchWidth * .24, road.y + patchHeight * .16);
+      ctx.stroke();
+      const glint = elapsed * 1.8 + index * 2.1;
+      const glintX = x + Math.sin(glint) * patchWidth * .46;
+      const glintY = road.y + Math.cos(glint * .8) * patchHeight * .25;
+      ctx.globalAlpha = .58 + Math.sin(glint * 1.7) * .32;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(glintX - 2 * scale, glintY - .6 * scale, 4 * scale, 1.2 * scale);
+      ctx.fillRect(glintX - .6 * scale, glintY - 2 * scale, 1.2 * scale, 4 * scale);
+      ctx.restore();
     }
   }
 
@@ -776,15 +860,33 @@
     ctx.fillRect(road.center - halfWidth, road.y - 3 * scale, road.width * .86, Math.max(2, 4 * scale));
   }
 
-  function drawSnowmobile(x, y, scale, color, heading, isPlayer, slide, slideDirection) {
+  function drawSnowmobile(x, y, scale, color, heading, isPlayer, slide, slideDirection, steering, speed) {
+    const speedRatio = isPlayer ? clamp(speed / maxSpeed, 0, 1) : 0;
+    const bob = isPlayer
+      ? Math.sin(elapsed * (6 + speedRatio * 12)) * (.25 + speedRatio * 1.1)
+      : Math.sin(elapsed * 5 + x * .02) * .45;
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y + bob);
     ctx.rotate(heading);
     ctx.scale(scale, scale);
     ctx.fillStyle = "rgba(24,48,59,.3)";
     ctx.beginPath();
     ctx.ellipse(1, 14, 22, 37, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (isPlayer && speedRatio > .08) {
+      for (let i = 0; i < 5; i++) {
+        const phase = elapsed * 9 + i * 1.8;
+        const wakeX = Math.sin(phase) * (3 + speedRatio * 10) - slideDirection * slide * 8;
+        const wakeY = 30 + i * 5 + (elapsed * 14 % 5);
+        ctx.globalAlpha = (.34 + speedRatio * .22) * (1 - i / 6);
+        ctx.fillStyle = "#f5fdff";
+        ctx.beginPath();
+        ctx.ellipse(wakeX, wakeY, 2 + i * .8, 1.4 + i * .45, Math.sin(phase) * .2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
 
     if (isPlayer && slide > .1) {
       ctx.globalAlpha = Math.min(.55, slide * .75);
@@ -797,16 +899,21 @@
     }
 
     // Twin front skis and suspension.
+    const skiSteer = isPlayer ? steering * .22 : Math.sin(elapsed * 1.4 + x * .01) * .035;
     [-1, 1].forEach((side) => {
+      ctx.save();
+      ctx.translate(side * 15, -37);
+      ctx.rotate(skiSteer);
       ctx.fillStyle = "#17242c";
-      roundedRect(side * 15 - 2.6, -43, 5.2, 53, 2.5);
+      roundedRect(-2.6, -6, 5.2, 53, 2.5);
       ctx.fill();
       ctx.strokeStyle = "#a7c2cd";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(side * 15, -37);
-      ctx.lineTo(side * 15, 5);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 42);
       ctx.stroke();
+      ctx.restore();
 
       ctx.strokeStyle = "#394c54";
       ctx.lineWidth = 2;
@@ -826,7 +933,8 @@
     ctx.fill();
     ctx.strokeStyle = "#82969c";
     ctx.lineWidth = 1.4;
-    for (let treadY = 15; treadY <= 32; treadY += 4) {
+    const treadOffset = isPlayer ? (roadOffset * .08) % 4 : 0;
+    for (let treadY = 15 + treadOffset; treadY <= 32; treadY += 4) {
       ctx.beginPath();
       ctx.moveTo(-7, treadY);
       ctx.lineTo(7, treadY);
@@ -888,9 +996,12 @@
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = "#f5f6d8";
+    ctx.shadowColor = "#fff7c7";
+    ctx.shadowBlur = isPlayer ? 3 + speedRatio * 7 : 0;
     ctx.beginPath();
     ctx.ellipse(0, -41, 2.4, 2, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
 
     // Seat and seated rider.
     ctx.fillStyle = "#111b20";
@@ -1162,7 +1273,18 @@
       const heading = rider.player ? rider.heading : 0;
       const slide = rider.player ? rider.slide : 0;
       const slideDirection = rider.player ? Math.sign(rider.lateralVelocity) : 0;
-      drawSnowmobile(x, y, scale, rider.color, heading, rider.player, slide, slideDirection);
+      drawSnowmobile(
+        x,
+        y,
+        scale,
+        rider.color,
+        heading,
+        rider.player,
+        slide,
+        slideDirection,
+        rider.steering || 0,
+        rider.speed
+      );
       if (!rider.player && road.t > .23) {
         ctx.fillStyle = "rgba(17,45,56,.7)";
         ctx.font = `600 ${Math.max(8, 9 * road.t)}px "DM Mono", monospace`;
@@ -1251,6 +1373,7 @@
       const marker = ui.checkpointMarkers[checkpointsReached - 1];
       if (marker) marker.classList.add("is-reached");
       announce(`CHECKPOINT ${checkpointsReached}/${checkpoints.length}`);
+      playSound("checkpoint");
     }
 
     obstacles.forEach((obstacle) => {
@@ -1286,6 +1409,7 @@
           : obstacle.kind === "ice" ? "ICE BLOCK HIT!"
             : obstacle.kind === "snowball" ? "ROLLING SNOWBALL!" : "ROCK COLLISION!";
         announce(`${obstacleName} ${pointsLost ? `-${pointsLost} PTS` : "SCORE AT ZERO"}`);
+        playSound("collision");
         if (collisions >= collisionLimit) {
           loseRace("TOO MANY COLLISIONS.", `Collision limit reached (${collisions}/${collisionLimit}).`);
         }
@@ -1309,6 +1433,7 @@
         score += star.points;
         ui.score.textContent = String(score).padStart(5, "0");
         announce(`STAR +${star.points}`);
+        playSound("pickup");
       } else if (diff < -catchDepth) {
         star.collected = true;
       }
@@ -1332,6 +1457,7 @@
         ui.score.textContent = String(score).padStart(5, "0");
         ui.targetCount.textContent = `${targetsCollected}/${targets.length}`;
         announce(`TARGET ${targetsCollected}/${targets.length} · +${target.points}`);
+        playSound("target");
       } else if (diff < -catchDepth) {
         target.missed = true;
         setTargetIndicator(index, "missed");
@@ -1391,6 +1517,7 @@
       ui.levelCompleteCopy.textContent = `Course cleared in ${formatTime(elapsed)} with ${formatTime(timeRemaining)} left. Targets: ${targetsCollected}/${targets.length} this level (${targetsCollectedTotal}/${totalTargetsRequired} overall); score: ${score}. The glacier awaits.`;
       ui.levelCompletePanel.hidden = false;
       ui.message.textContent = "LEVEL COMPLETE";
+      playSound("checkpoint");
       updateRaceControls();
       return;
     }
@@ -1409,6 +1536,7 @@
     ui.finishCopy.textContent = `Campaign targets: ${targetsCollectedTotal}/${totalTargetsRequired}. Final course progress: ${progressPercent}%. Score: ${score}. Time remaining: ${formatTime(timeRemaining)}.${allObjectivesComplete ? " The mountain knows your name." : " Race again to complete every objective."}`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "FINISH LINE";
+    playSound(allObjectivesComplete ? "victory" : "loss");
     updateRaceControls();
   }
 
@@ -1423,6 +1551,7 @@
     ui.finishCopy.textContent = `${reason} Progress: ${progressPercent}%. Campaign targets: ${targetsCollectedTotal}/${totalTargetsRequired}. Score: ${score}. Time remaining: ${formatTime(timeRemaining)}. Impacts: ${collisions}/${collisionLimit}.`;
     ui.finishPanel.hidden = false;
     ui.message.textContent = "RACE LOST";
+    playSound("loss");
     updateRaceControls();
   }
 
@@ -1453,29 +1582,81 @@
     requestAnimationFrame(frame);
   }
 
-  function playBeep() {
+  function disableSound(error) {
+    soundOn = false;
+    ui.soundButton.classList.add("is-muted");
+    ui.soundButton.setAttribute("aria-pressed", "false");
+    ui.message.textContent = "AUDIO UNAVAILABLE";
+    if (error) console.error("Powder Run audio could not be started.", error);
+  }
+
+  function playSound(effect) {
     if (!soundOn) return;
     try {
-      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = 660;
-      gain.gain.setValueAtTime(.0001, audioContext.currentTime);
-      gain.gain.exponentialRampToValueAtTime(.06, audioContext.currentTime + .015);
-      gain.gain.exponentialRampToValueAtTime(.0001, audioContext.currentTime + .18);
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start();
-      oscillator.stop(audioContext.currentTime + .2);
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        disableSound();
+        return;
+      }
+      audioContext = audioContext || new AudioContextConstructor();
+      if (audioContext.state === "suspended") {
+        audioContext.resume().catch((error) => disableSound(error));
+      }
+
+      const effects = {
+        confirm: [{ from: 520, to: 760, duration: .12, delay: 0, wave: "sine", volume: .035 }],
+        engine: [{ from: 95, to: 190, duration: .22, delay: 0, wave: "sawtooth", volume: .025 }],
+        boost: [{ from: 110, to: 520, duration: .3, delay: 0, wave: "sawtooth", volume: .04 }],
+        pickup: [
+          { from: 620, to: 920, duration: .1, delay: 0, wave: "sine", volume: .04 },
+          { from: 880, to: 1240, duration: .14, delay: .07, wave: "sine", volume: .035 },
+        ],
+        target: [
+          { from: 520, to: 780, duration: .14, delay: 0, wave: "triangle", volume: .045 },
+          { from: 780, to: 1180, duration: .2, delay: .1, wave: "sine", volume: .04 },
+        ],
+        checkpoint: [
+          { from: 440, to: 660, duration: .12, delay: 0, wave: "sine", volume: .035 },
+          { from: 660, to: 880, duration: .16, delay: .09, wave: "sine", volume: .04 },
+        ],
+        collision: [{ from: 150, to: 58, duration: .24, delay: 0, wave: "triangle", volume: .07 }],
+        pause: [{ from: 480, to: 320, duration: .12, delay: 0, wave: "sine", volume: .03 }],
+        victory: [
+          { from: 523, to: 784, duration: .2, delay: 0, wave: "sine", volume: .04 },
+          { from: 659, to: 988, duration: .2, delay: .12, wave: "sine", volume: .04 },
+          { from: 784, to: 1175, duration: .32, delay: .24, wave: "sine", volume: .045 },
+        ],
+        loss: [
+          { from: 330, to: 165, duration: .22, delay: 0, wave: "triangle", volume: .045 },
+          { from: 196, to: 82, duration: .34, delay: .18, wave: "sine", volume: .04 },
+        ],
+      };
+      const notes = effects[effect];
+      if (!notes) return;
+
+      const now = audioContext.currentTime;
+      notes.forEach((note) => {
+        const startAt = now + note.delay;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = note.wave;
+        oscillator.frequency.setValueAtTime(note.from, startAt);
+        oscillator.frequency.exponentialRampToValueAtTime(note.to, startAt + note.duration);
+        gain.gain.setValueAtTime(.0001, startAt);
+        gain.gain.linearRampToValueAtTime(note.volume, startAt + .012);
+        gain.gain.exponentialRampToValueAtTime(.0001, startAt + note.duration);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + note.duration + .02);
+      });
     } catch (error) {
-      soundOn = false;
-      document.getElementById("soundButton").classList.add("is-muted");
+      disableSound(error);
     }
   }
 
   function start() {
-    playBeep();
+    playSound("confirm");
     levelIndex = 0;
     configureLevel();
     reset();
@@ -1483,7 +1664,7 @@
 
   function continueToNextLevel() {
     if (gameState !== "levelComplete" || levelIndex >= levels.length - 1) return;
-    playBeep();
+    playSound("confirm");
     levelIndex++;
     configureLevel();
     reset(true);
@@ -1493,12 +1674,14 @@
     if (gameState !== "racing") return;
     keys.clear();
     gameState = "paused";
+    playSound("pause");
     updateRaceControls();
   }
 
   function resumeRace() {
     if (gameState !== "paused") return;
     gameState = "racing";
+    playSound("confirm");
     updateRaceControls();
   }
 
@@ -1516,10 +1699,17 @@
       if (gameState === "levelComplete") continueToNextLevel();
       else if (gameState === "paused") resumeRace();
       else if (gameState !== "racing") start();
-      else keys.add(key);
+      else {
+        if (!keys.has(key)) playSound("boost");
+        keys.add(key);
+      }
       return;
     }
-    if (gameState === "racing") keys.add(key);
+    if (gameState === "racing") {
+      const isFirstPress = !keys.has(key);
+      keys.add(key);
+      if (isFirstPress && (key === "ArrowUp" || key === "w")) playSound("engine");
+    }
   });
   window.addEventListener("keyup", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -1535,7 +1725,10 @@
   document.getElementById("soundButton").addEventListener("click", (event) => {
     soundOn = !soundOn;
     event.currentTarget.classList.toggle("is-muted", !soundOn);
-    if (soundOn) playBeep();
+    event.currentTarget.setAttribute("aria-pressed", String(soundOn));
+    event.currentTarget.setAttribute("aria-label", soundOn ? "Turn sound off" : "Turn sound on");
+    event.currentTarget.title = soundOn ? "Turn sound off" : "Turn sound on";
+    if (soundOn) playSound("confirm");
   });
 
   document.querySelectorAll("[data-control]").forEach((button) => {
@@ -1557,7 +1750,10 @@
       if (control === "boost" && gameState === "levelComplete") continueToNextLevel();
       else if (gameState !== "racing" && control === "boost") start();
       if (gameState !== "racing") return;
+      const isFirstPress = !keys.has(key);
       keys.add(key);
+      if (isFirstPress && control === "boost") playSound("boost");
+      else if (isFirstPress && control === "accelerate") playSound("engine");
       button.classList.add("is-pressed");
     };
     const release = (event) => {
