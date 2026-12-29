@@ -22,6 +22,7 @@
     checkpointMarkers: Array.from(document.querySelectorAll("[data-checkpoint-marker]")),
     targetCount: document.getElementById("targetCount"),
     targetIndicators: Array.from(document.querySelectorAll("[data-target-indicator]")),
+    collisionCount: document.getElementById("collisionCount"),
     levelNumber: document.getElementById("levelNumber"),
     levelName: document.getElementById("levelName"),
     message: document.getElementById("courseMessage"),
@@ -115,6 +116,7 @@
   let raceTimeLimit = levels[0].timeLimit;
   let checkpoints = levels[0].checkpoints;
   const collisionPenalty = 50;
+  const collisionLimit = 3;
   const maxSpeed = 360;
   const riders = [
     { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, yawRate: 0, heading: 0, lateralVelocity: 0, slide: 0, traction: 100 },
@@ -143,6 +145,7 @@
   let checkpointsReached = 0;
   let targetsCollected = 0;
   let targetsCollectedTotal = 0;
+  let collisions = 0;
 
   const rand = (min, max) => min + Math.random() * (max - min);
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -183,7 +186,7 @@
     }
   }
 
-  function reset(preserveScore = false) {
+  function reset(preserveCampaign = false) {
     elapsed = 0;
     timeRemaining = raceTimeLimit;
     ui.timer.textContent = formatTime(timeRemaining);
@@ -206,9 +209,12 @@
     levels[levelIndex].targets.forEach((target) => {
       targets.push({ ...target, points: 250, collected: false, missed: false });
     });
-    if (!preserveScore) {
+    if (!preserveCampaign) {
       score = 0;
       targetsCollectedTotal = 0;
+      collisions = 0;
+      ui.collisionCount.textContent = `0/${collisionLimit}`;
+      ui.collisionCount.classList.remove("is-critical");
     }
     ui.score.textContent = String(score).padStart(5, "0");
     obstacles.length = 0;
@@ -253,6 +259,7 @@
     ui.levelCompletePanel.hidden = true;
     ui.finishPanel.hidden = true;
     ui.finishPanel.classList.remove("is-victory");
+    ui.finishPanel.classList.remove("is-loss");
     ui.finishKicker.textContent = "RUN COMPLETE";
     gameShell.classList.remove("is-ready");
     gameState = "racing";
@@ -1148,6 +1155,10 @@
     if (gameState !== "racing") return;
     elapsed += dt;
     timeRemaining = Math.max(0, timeRemaining - dt);
+    if (timeRemaining <= 0) {
+      timeOutRace();
+      return;
+    }
     messageTimer = Math.max(0, messageTimer - dt);
     const player = riders[0];
     const left = keys.has("ArrowLeft") || keys.has("a") || keys.has("A");
@@ -1222,6 +1233,7 @@
     }
 
     obstacles.forEach((obstacle) => {
+      if (gameState !== "racing") return;
       const diff = obstacle.progress - playerWorldProgress;
       const obstacleRoad = roadAt(obstacle.progress);
       const playerRoad = roadAt(playerWorldProgress);
@@ -1234,6 +1246,9 @@
 
       if (!obstacle.passed && Math.abs(diff) < hitDepth && Math.abs(playerOffset - obstacleOffset) < hitWidth) {
         obstacle.passed = true;
+        collisions++;
+        ui.collisionCount.textContent = `${collisions}/${collisionLimit}`;
+        ui.collisionCount.classList.toggle("is-critical", collisions >= collisionLimit - 1);
         const pointsLost = Math.min(score, collisionPenalty);
         score -= pointsLost;
         ui.score.textContent = String(score).padStart(5, "0");
@@ -1250,9 +1265,13 @@
           : obstacle.kind === "ice" ? "ICE BLOCK HIT!"
             : obstacle.kind === "snowball" ? "ROLLING SNOWBALL!" : "ROCK COLLISION!";
         announce(`${obstacleName} ${pointsLost ? `-${pointsLost} PTS` : "SCORE AT ZERO"}`);
+        if (collisions >= collisionLimit) {
+          loseRace("TOO MANY COLLISIONS.", `Collision limit reached (${collisions}/${collisionLimit}).`);
+        }
       }
       if (diff < -hitDepth) obstacle.passed = true;
     });
+    if (gameState !== "racing") return;
 
     const playerRoad = roadAt(playerWorldProgress);
     const playerOffset = player.x * Math.min(width * .26, playerRoad.width * .45);
@@ -1275,6 +1294,7 @@
     });
 
     targets.forEach((target, index) => {
+      if (gameState !== "racing") return;
       if (target.collected || target.missed) return;
       const diff = target.progress - playerWorldProgress;
       const targetRoad = roadAt(target.progress);
@@ -1294,8 +1314,10 @@
       } else if (diff < -catchDepth) {
         target.missed = true;
         setTargetIndicator(index, "missed");
+        loseRace("OBJECTIVE FAILED.", `Target ${index + 1} in Level ${String(levelIndex + 1).padStart(2, "0")} was missed.`);
       }
     });
+    if (gameState !== "racing") return;
 
     const position = 1 + riders.slice(1).filter((rider) => rider.progress > player.progress).length;
     ui.position.innerHTML = `${position}<small>${position === 1 ? "ST" : position === 2 ? "ND" : position === 3 ? "RD" : "TH"}</small>`;
@@ -1317,8 +1339,6 @@
     if (messageTimer <= 0 && elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
     if (player.progress >= courseLength && checkpointsReached === checkpoints.length) {
       finishRace(position);
-    } else if (timeRemaining <= 0) {
-      timeOutRace();
     }
   }
 
@@ -1355,6 +1375,7 @@
 
     gameState = "finished";
     const allObjectivesComplete = targetsCollectedTotal === totalTargetsRequired;
+    ui.finishPanel.classList.remove("is-loss");
     ui.finishPanel.classList.toggle("is-victory", allObjectivesComplete);
     ui.finishKicker.textContent = allObjectivesComplete ? "CAMPAIGN COMPLETE" : "OBJECTIVES INCOMPLETE";
     ui.finishTitle.textContent = allObjectivesComplete
@@ -1368,15 +1389,21 @@
     ui.message.textContent = "FINISH LINE";
   }
 
-  function timeOutRace() {
+  function loseRace(title, reason) {
     gameState = "finished";
-    ui.finishTitle.textContent = "TIME EXPIRED.";
-    ui.finishKicker.textContent = "TIME EXPIRED";
     ui.finishPanel.classList.remove("is-victory");
+    ui.finishPanel.classList.add("is-loss");
+    ui.finishKicker.textContent = "RACE LOST";
+    ui.finishTitle.textContent = title;
+    ui.timer.textContent = formatTime(timeRemaining);
     const progressPercent = Math.floor(clamp((riders[0].progress / courseLength) * 100, 0, 100));
-    ui.finishCopy.textContent = `You reached ${progressPercent}%, completed ${targetsCollectedTotal}/${totalTargetsRequired} target objectives, and scored ${score} points with ${formatTime(timeRemaining)} remaining. Collect stars and avoid collisions to finish in time.`;
+    ui.finishCopy.textContent = `${reason} Progress: ${progressPercent}%. Campaign targets: ${targetsCollectedTotal}/${totalTargetsRequired}. Score: ${score}. Time remaining: ${formatTime(timeRemaining)}. Impacts: ${collisions}/${collisionLimit}.`;
     ui.finishPanel.hidden = false;
-    ui.message.textContent = "TIME EXPIRED";
+    ui.message.textContent = "RACE LOST";
+  }
+
+  function timeOutRace() {
+    loseRace("TIME EXPIRED.", "The countdown reached zero.");
   }
 
   function draw(dt) {

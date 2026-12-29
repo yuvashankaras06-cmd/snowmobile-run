@@ -265,6 +265,21 @@ button { color: inherit; font: inherit; }
   letter-spacing: .4px;
 }
 
+.collision-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 3px;
+  color: #ffc0a9;
+  font: 500 7px "DM Mono", Consolas, monospace;
+  letter-spacing: 1px;
+}
+.collision-counter strong {
+  color: #ff9c7b;
+  font: 700 11px "Barlow Condensed", Impact, sans-serif;
+}
+.collision-counter strong.is-critical { color: #ff6f62; }
+
 .course-note {
   position: absolute;
   top: 205px;
@@ -390,6 +405,12 @@ kbd {
 }
 .finish-panel.is-victory .panel-kicker,
 .finish-panel.is-victory h2 { color: #a6ffe9; }
+.finish-panel.is-loss {
+  border-color: rgba(255, 118, 98, .72);
+  box-shadow: 0 0 44px rgba(255, 82, 70, .18), 0 24px 80px rgba(0, 0, 0, .45);
+}
+.finish-panel.is-loss .panel-kicker,
+.finish-panel.is-loss h2 { color: #ff9c7b; }
 .level-complete-panel .primary-button { min-width: 240px; }
 .completion-score {
   display: grid;
@@ -472,6 +493,7 @@ kbd {
   .traction-card .hud-sub { font-size: 6px; letter-spacing: .3px; }
   .target-counter { gap: 2px; letter-spacing: .5px; }
   .target-indicator { min-width: 15px; padding: 2px 2px; }
+  .collision-counter { font-size: 6px; letter-spacing: .5px; }
   .course-note { top: 242px; right: 17px; font-size: 7px; letter-spacing: .8px; }
   .start-panel { top: 48%; left: 26px; }
   h1 { font-size: clamp(66px, 14vw, 94px); }
