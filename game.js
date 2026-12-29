@@ -1495,8 +1495,9 @@
   }
 
   function formatTime(seconds) {
-    const minutes = Math.floor(seconds / 60);
-    const secs = (seconds % 60).toFixed(1).padStart(4, "0");
+    const tenths = Math.max(0, Math.round(seconds * 10));
+    const minutes = Math.floor(tenths / 600);
+    const secs = ((tenths % 600) / 10).toFixed(1).padStart(4, "0");
     return `${String(minutes).padStart(2, "0")}:${secs}`;
   }
 
