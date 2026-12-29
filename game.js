@@ -79,12 +79,19 @@
       rider.slide = 0;
       rider.traction = 100;
     });
+    const obstacleKinds = ["rock", "ice", "barrier", "tree"];
     for (let i = 0; i < 38; i++) {
+      const kind = obstacleKinds[i % obstacleKinds.length];
+      const barrierLane = Math.floor(i / obstacleKinds.length) % 2 === 0 ? 0 : .42;
+      const lane = i % obstacleKinds.length === 2
+        ? barrierLane
+        : [-.68, .53, barrierLane, -.4][i % obstacleKinds.length] + rand(-.09, .09);
       obstacles.push({
-        progress: 180 + i * 135 + rand(-45, 45),
-        x: rand(-.88, .88),
-        kind: Math.random() > .72 ? "rock" : "tree",
+        progress: playerLookAhead() + 100 + i * 125 + rand(-30, 30),
+        x: lane,
+        kind,
         radius: rand(.78, 1.18),
+        hitWidth: kind === "barrier" ? .055 : kind === "tree" ? .04 : .025,
         passed: false,
       });
     }
@@ -647,20 +654,94 @@
     const y = road.y;
     if (obstacle.kind === "tree") {
       drawPine(x, y, 27 * scale * obstacle.radius, "#2c5651", 1);
+    } else if (obstacle.kind === "rock") {
+      drawSnowRock(x, y, scale * obstacle.radius);
+    } else if (obstacle.kind === "ice") {
+      drawIceBlock(x, y, scale * obstacle.radius);
     } else {
-      ctx.fillStyle = "rgba(37,67,77,.2)";
-      ctx.beginPath();
-      ctx.ellipse(x, y + 3 * scale, 13 * scale, 6 * scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#849da4";
-      ctx.beginPath();
-      ctx.ellipse(x, y - 2 * scale, 10 * scale, 7 * scale, -.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#e6f3f6";
-      ctx.beginPath();
-      ctx.ellipse(x - 2 * scale, y - 5 * scale, 5 * scale, 3 * scale, -.3, 0, Math.PI * 2);
-      ctx.fill();
+      drawWoodBarrier(x, y, scale * obstacle.radius);
     }
+  }
+
+  function drawSnowRock(x, y, scale) {
+    ctx.fillStyle = "rgba(37,67,77,.24)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 3 * scale, 13 * scale, 7 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#788f98";
+    ctx.beginPath();
+    ctx.moveTo(x - 12 * scale, y - 1 * scale);
+    ctx.lineTo(x - 8 * scale, y - 8 * scale);
+    ctx.lineTo(x - 2 * scale, y - 10 * scale);
+    ctx.lineTo(x + 7 * scale, y - 8 * scale);
+    ctx.lineTo(x + 12 * scale, y - 2 * scale);
+    ctx.lineTo(x + 8 * scale, y + 5 * scale);
+    ctx.lineTo(x - 5 * scale, y + 6 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#f1faff";
+    ctx.beginPath();
+    ctx.moveTo(x - 8 * scale, y - 7 * scale);
+    ctx.lineTo(x - 2 * scale, y - 10 * scale);
+    ctx.lineTo(x + 7 * scale, y - 8 * scale);
+    ctx.lineTo(x + 3 * scale, y - 4 * scale);
+    ctx.lineTo(x - 2 * scale, y - 5 * scale);
+    ctx.lineTo(x - 6 * scale, y - 3 * scale);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawIceBlock(x, y, scale) {
+    ctx.fillStyle = "rgba(37,67,77,.2)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4 * scale, 13 * scale, 7 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const ice = ctx.createLinearGradient(x - 11 * scale, y - 12 * scale, x + 11 * scale, y + 11 * scale);
+    ice.addColorStop(0, "#e6fbff");
+    ice.addColorStop(.45, "#88d2e7");
+    ice.addColorStop(1, "#4c9fbd");
+    ctx.fillStyle = ice;
+    roundedRect(x - 11 * scale, y - 12 * scale, 22 * scale, 22 * scale, 3 * scale);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(239,253,255,.9)";
+    ctx.lineWidth = Math.max(.7, 1.5 * scale);
+    ctx.beginPath();
+    ctx.moveTo(x - 7 * scale, y - 8 * scale);
+    ctx.lineTo(x + 2 * scale, y - 8 * scale);
+    ctx.lineTo(x + 7 * scale, y - 2 * scale);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.62)";
+    ctx.beginPath();
+    ctx.moveTo(x - 6 * scale, y + 4 * scale);
+    ctx.lineTo(x - 1 * scale, y - 2 * scale);
+    ctx.lineTo(x + 3 * scale, y + 4 * scale);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawWoodBarrier(x, y, scale) {
+    ctx.fillStyle = "rgba(37,67,77,.24)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4 * scale, 24 * scale, 7 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#68472f";
+    ctx.fillRect(x - 28 * scale, y - 9 * scale, 56 * scale, 5 * scale);
+    ctx.fillStyle = "#956b46";
+    ctx.fillRect(x - 28 * scale, y - 10 * scale, 56 * scale, 2 * scale);
+    ctx.fillStyle = "#5a3d2b";
+    ctx.fillRect(x - 23 * scale, y - 4 * scale, 46 * scale, 4 * scale);
+    [-26, 26].forEach((postX) => {
+      ctx.fillStyle = "#68472f";
+      ctx.fillRect(x + postX * scale - 2 * scale, y - 14 * scale, 4 * scale, 20 * scale);
+      ctx.fillStyle = "#f3fbff";
+      ctx.fillRect(x + postX * scale - 2.5 * scale, y - 14 * scale, 5 * scale, 2.5 * scale);
+    });
+    ctx.strokeStyle = "rgba(239,213,175,.7)";
+    ctx.lineWidth = Math.max(.6, scale);
+    ctx.beginPath();
+    ctx.moveTo(x - 22 * scale, y - 7 * scale);
+    ctx.lineTo(x + 22 * scale, y - 7 * scale);
+    ctx.stroke();
   }
 
   function drawRiders() {
@@ -744,15 +825,30 @@
       rider.progress += rider.speed * dt;
     });
 
+    const playerWorldProgress = player.progress + playerLookAhead();
     obstacles.forEach((obstacle) => {
-      const diff = obstacle.progress - player.progress;
-      if (!obstacle.passed && diff < 24 && diff > -20 && Math.abs(player.x - obstacle.x) < .19) {
+      const diff = obstacle.progress - playerWorldProgress;
+      const obstacleRoad = roadAt(obstacle.progress);
+      const playerRoad = roadAt(playerWorldProgress);
+      const scale = clamp(obstacleRoad.t, .12, 1.15);
+      const playerOffset = player.x * Math.min(width * .26, playerRoad.width * .45);
+      const obstacleOffset = obstacle.x * obstacleRoad.width * .43;
+      const hitDepth = 12 + scale * 10;
+      const hitWidth = obstacle.hitWidth * obstacle.radius * obstacleRoad.width + 16 * clamp(width / 1000, .72, 1.12);
+
+      if (!obstacle.passed && Math.abs(diff) < hitDepth && Math.abs(playerOffset - obstacleOffset) < hitWidth) {
         obstacle.passed = true;
-        player.speed *= .58;
-        hitFlash = .25;
-        ui.message.textContent = "WATCH THE LINE!";
+        player.speed *= obstacle.kind === "barrier" ? .4 : obstacle.kind === "ice" ? .62 : .52;
+        if (obstacle.kind === "ice") {
+          player.traction = Math.min(player.traction, 24);
+          player.lateralVelocity += player.x < obstacle.x ? -.22 : .22;
+        }
+        hitFlash = .32;
+        ui.message.textContent = obstacle.kind === "barrier"
+          ? "WOODEN BARRIER!"
+          : obstacle.kind === "ice" ? "ICE BLOCK HIT!" : "ROCK COLLISION!";
       }
-      if (diff < -30) obstacle.passed = true;
+      if (diff < -hitDepth) obstacle.passed = true;
     });
 
     const position = 1 + riders.slice(1).filter((rider) => rider.progress > player.progress).length;
