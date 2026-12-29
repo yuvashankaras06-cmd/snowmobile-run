@@ -376,58 +376,180 @@
     ctx.translate(x, y);
     ctx.rotate(lean);
     ctx.scale(scale, scale);
-    ctx.fillStyle = "rgba(34,65,76,.24)";
+    ctx.fillStyle = "rgba(24,48,59,.3)";
     ctx.beginPath();
-    ctx.ellipse(1, 18, 17, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(1, 14, 22, 37, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#233f4b";
-    roundedRect(-15, 7, 30, 11, 6);
-    ctx.fill();
-    ctx.fillStyle = "#d7f0fa";
-    roundedRect(-12, 9, 24, 5, 3);
-    ctx.fill();
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(0, -25);
-    ctx.lineTo(8, -8);
-    ctx.lineTo(7, 9);
-    ctx.lineTo(0, 15);
-    ctx.lineTo(-7, 9);
-    ctx.lineTo(-8, -8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = isPlayer ? "#f8fcff" : "rgba(248,252,255,.86)";
-    ctx.beginPath();
-    ctx.moveTo(-6, -12);
-    ctx.lineTo(0, -22);
-    ctx.lineTo(6, -12);
-    ctx.lineTo(4, -4);
-    ctx.lineTo(-4, -4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#19333d";
-    roundedRect(-5, -9, 10, 11, 4);
-    ctx.fill();
-    ctx.strokeStyle = "#182f3a";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(-13, -5);
-    ctx.lineTo(13, -5);
-    ctx.stroke();
-    ctx.strokeStyle = "#e5f6fc";
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(-15, -7);
-    ctx.lineTo(-10, -5);
-    ctx.moveTo(15, -7);
-    ctx.lineTo(10, -5);
-    ctx.stroke();
-    if (isPlayer) {
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.ellipse(0, -1, 4, 3, 0, 0, Math.PI * 2);
+
+    // Twin front skis and suspension.
+    [-1, 1].forEach((side) => {
+      ctx.fillStyle = "#17242c";
+      roundedRect(side * 15 - 2.6, -43, 5.2, 53, 2.5);
       ctx.fill();
+      ctx.strokeStyle = "#a7c2cd";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(side * 15, -37);
+      ctx.lineTo(side * 15, 5);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#394c54";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(side * 5, -18);
+      ctx.lineTo(side * 14, -27);
+      ctx.lineTo(side * 15, -7);
+      ctx.stroke();
+    });
+
+    // Rear rubber track with visible transverse tread.
+    ctx.fillStyle = "#233f4b";
+    roundedRect(-11, 10, 22, 27, 6);
+    ctx.fill();
+    ctx.fillStyle = "#101b21";
+    roundedRect(-8, 12, 16, 23, 4);
+    ctx.fill();
+    ctx.strokeStyle = "#82969c";
+    ctx.lineWidth = 1.4;
+    for (let treadY = 15; treadY <= 32; treadY += 4) {
+      ctx.beginPath();
+      ctx.moveTo(-7, treadY);
+      ctx.lineTo(7, treadY);
+      ctx.stroke();
     }
+
+    // Red hood and black side panels.
+    const bodyColor = isPlayer ? "#e63f36" : color;
+    const bodyHighlight = isPlayer ? "#ff6655" : "#ffffff";
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath();
+    ctx.moveTo(0, -45);
+    ctx.quadraticCurveTo(3, -43, 5, -36);
+    ctx.lineTo(12, -16);
+    ctx.lineTo(13, 4);
+    ctx.lineTo(9, 19);
+    ctx.lineTo(0, 23);
+    ctx.lineTo(-9, 19);
+    ctx.lineTo(-13, 4);
+    ctx.lineTo(-12, -16);
+    ctx.lineTo(-5, -36);
+    ctx.quadraticCurveTo(-3, -43, 0, -45);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#9f2527";
+    ctx.beginPath();
+    ctx.moveTo(-11, -8);
+    ctx.lineTo(-7, -4);
+    ctx.lineTo(-7, 15);
+    ctx.lineTo(-10, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(11, -8);
+    ctx.lineTo(7, -4);
+    ctx.lineTo(7, 15);
+    ctx.lineTo(10, 12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hood stripe and front headlight.
+    ctx.fillStyle = "#202b31";
+    ctx.beginPath();
+    ctx.moveTo(0, -39);
+    ctx.lineTo(4, -31);
+    ctx.lineTo(6, -17);
+    ctx.lineTo(0, -12);
+    ctx.lineTo(-6, -17);
+    ctx.lineTo(-4, -31);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = bodyHighlight;
+    ctx.beginPath();
+    ctx.moveTo(0, -40);
+    ctx.lineTo(2.5, -35);
+    ctx.lineTo(0, -32);
+    ctx.lineTo(-2.5, -35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#f5f6d8";
+    ctx.beginPath();
+    ctx.ellipse(0, -41, 2.4, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Seat and seated rider.
+    ctx.fillStyle = "#111b20";
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.quadraticCurveTo(-6, -3, -3, -5);
+    ctx.lineTo(3, -5);
+    ctx.quadraticCurveTo(6, -3, 5, 0);
+    ctx.lineTo(6, 10);
+    ctx.quadraticCurveTo(0, 14, -6, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#151f26";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 8, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isPlayer ? "#d83230" : color;
+    ctx.beginPath();
+    ctx.moveTo(-7, -2);
+    ctx.quadraticCurveTo(-8, -7, -4, -9);
+    ctx.lineTo(4, -9);
+    ctx.quadraticCurveTo(8, -7, 7, -2);
+    ctx.lineTo(5, 7);
+    ctx.lineTo(-5, 7);
+    ctx.closePath();
+    ctx.fill();
+
+    // Arms reach forward to the handlebars.
+    ctx.strokeStyle = "#182329";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-5, -6);
+    ctx.lineTo(-13, -14);
+    ctx.moveTo(5, -6);
+    ctx.lineTo(13, -14);
+    ctx.stroke();
+    ctx.strokeStyle = "#e9f4f6";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-13, -14);
+    ctx.lineTo(13, -14);
+    ctx.stroke();
+    ctx.fillStyle = "#111a1f";
+    [-1, 1].forEach((side) => {
+      ctx.beginPath();
+      ctx.arc(side * 13, -14, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Helmet with a dark visor makes the rider legible from above.
+    ctx.fillStyle = "#101b22";
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 7.5, 8.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isPlayer ? "#f5f8f5" : "#eaf4f6";
+    ctx.beginPath();
+    ctx.ellipse(0, -15.5, 5.7, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#24353d";
+    roundedRect(-5.4, -17, 10.8, 3.5, 1.7);
+    ctx.fill();
+    ctx.fillStyle = isPlayer ? "#d83230" : color;
+    ctx.fillRect(-1.2, -21, 2.4, 3);
+
+    ctx.strokeStyle = "#182f3a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-15, -21);
+    ctx.lineTo(-11, -17);
+    ctx.moveTo(15, -21);
+    ctx.lineTo(11, -17);
+    ctx.stroke();
     ctx.restore();
   }
 
