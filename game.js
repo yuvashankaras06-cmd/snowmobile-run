@@ -85,14 +85,14 @@
         { start: 4550, end: 4950, amount: .52 },
       ],
       obstacles: [
-        ["ice", -.55], ["rock", .48], ["barrier", .2], ["tree", -.35],
+        ["ice", -.55], ["rock", .48], ["barrier", .2], ["snowball", -.35],
         ["rock", .68], ["ice", -.18], ["tree", .52], ["barrier", -.5],
-        ["ice", .62], ["rock", -.45], ["barrier", .4], ["tree", -.12],
+        ["ice", .62], ["rock", -.45], ["barrier", .4], ["snowball", -.12],
         ["rock", .3], ["ice", -.62], ["tree", .48], ["barrier", -.35],
-        ["ice", .16], ["rock", -.5], ["barrier", .55], ["tree", .25],
+        ["ice", .16], ["rock", -.5], ["barrier", .55], ["snowball", .25],
         ["rock", -.62], ["ice", .45], ["barrier", -.2], ["tree", .6],
         ["ice", -.4], ["rock", .58],
-        ["barrier", .12], ["ice", -.62], ["tree", .18], ["rock", -.28],
+        ["barrier", .12], ["ice", -.62], ["snowball", .18], ["rock", -.28],
         ["barrier", -.58], ["ice", .56], ["rock", -.08], ["tree", .42],
       ],
       targets: [{ progress: 1000, x: .08 }, { progress: 4750, x: -.3 }],
@@ -207,7 +207,11 @@
         x: lane,
         kind,
         radius: [.88, 1.02, .94, 1.08][i % 4],
-        hitWidth: kind === "barrier" ? .055 : kind === "tree" ? .04 : .025,
+        hitWidth: kind === "barrier" ? .055 : kind === "tree" ? .04 : kind === "snowball" ? .03 : .025,
+        moving: kind === "snowball",
+        moveAmplitude: kind === "snowball" ? .27 : 0,
+        moveFrequency: kind === "snowball" ? 1.25 : 0,
+        movePhase: i * 1.73,
         passed: false,
       });
     }
@@ -914,12 +918,27 @@
     ctx.roundRect(x, y, w, h, r);
   }
 
+  function obstacleLaneAt(obstacle) {
+    if (!obstacle.moving) return obstacle.x;
+    return clamp(
+      obstacle.x + Math.sin(elapsed * obstacle.moveFrequency + obstacle.movePhase) * obstacle.moveAmplitude,
+      -.82,
+      .82
+    );
+  }
+
+  function obstacleVelocityAt(obstacle) {
+    if (!obstacle.moving) return 0;
+    return Math.cos(elapsed * obstacle.moveFrequency + obstacle.movePhase) * obstacle.moveAmplitude * obstacle.moveFrequency;
+  }
+
   function drawObstacle(obstacle) {
     const distance = obstacle.progress - cameraProgress;
     if (distance < -40 || distance > 1120) return;
     const road = roadAt(obstacle.progress);
     const scale = clamp(road.t, .12, 1.15);
-    const x = road.center + obstacle.x * road.width * .43;
+    const lane = obstacleLaneAt(obstacle);
+    const x = road.center + lane * road.width * .43;
     const y = road.y;
     if (obstacle.kind === "tree") {
       drawPine(x, y, 27 * scale * obstacle.radius, "#2c5651", 1);
@@ -927,9 +946,69 @@
       drawSnowRock(x, y, scale * obstacle.radius);
     } else if (obstacle.kind === "ice") {
       drawIceBlock(x, y, scale * obstacle.radius);
+    } else if (obstacle.kind === "snowball") {
+      drawSnowball(x, y, scale * obstacle.radius, elapsed * 5 + obstacle.movePhase, obstacleVelocityAt(obstacle));
     } else {
       drawWoodBarrier(x, y, scale * obstacle.radius);
     }
+  }
+
+  function drawSnowball(x, y, scale, rotation, velocity) {
+    const radius = Math.max(5, 15 * scale);
+    const centerY = y - radius * .58;
+    const direction = Math.sign(velocity) || 1;
+
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const offset = radius * (1.15 + i * .55);
+      const yOffset = (i - 1) * radius * .42 + Math.sin(rotation + i * 2) * radius * .12;
+      ctx.strokeStyle = `rgba(227,250,255,${.62 - i * .14})`;
+      ctx.lineWidth = Math.max(1, 2 * scale);
+      ctx.beginPath();
+      ctx.moveTo(x - direction * offset, centerY + yOffset);
+      ctx.lineTo(x - direction * (offset + radius * .55), centerY + yOffset);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "rgba(37,67,77,.25)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2 * scale, radius * 1.2, radius * .36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const snow = ctx.createRadialGradient(x - radius * .38, centerY - radius * .42, radius * .12, x, centerY, radius);
+    snow.addColorStop(0, "#ffffff");
+    snow.addColorStop(.55, "#c9eff9");
+    snow.addColorStop(1, "#67adca");
+    ctx.fillStyle = snow;
+    ctx.strokeStyle = "#f4fdff";
+    ctx.lineWidth = Math.max(1, 1.5 * scale);
+    ctx.shadowColor = "#80eaff";
+    ctx.shadowBlur = 9 * scale;
+    ctx.beginPath();
+    ctx.arc(x, centerY, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(x, centerY);
+    ctx.rotate(rotation);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(54,133,163,.72)";
+    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius * .43, radius * .9, 0, -.9, .9);
+    ctx.ellipse(0, 0, radius * .43, radius * .9, 0, Math.PI - .9, Math.PI + .9);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(235,251,255,.88)";
+    for (let i = 0; i < 3; i++) {
+      const offset = radius * (1.05 + i * .42);
+      const fleckY = centerY + Math.sin(rotation * .7 + i * 2.1) * radius * .55;
+      ctx.beginPath();
+      ctx.arc(x - direction * offset, fleckY, Math.max(.7, scale * 1.3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawSnowRock(x, y, scale) {
@@ -1117,8 +1196,9 @@
       const playerRoad = roadAt(playerWorldProgress);
       const scale = clamp(obstacleRoad.t, .12, 1.15);
       const playerOffset = player.x * Math.min(width * .26, playerRoad.width * .45);
-      const obstacleOffset = obstacle.x * obstacleRoad.width * .43;
-      const hitDepth = 12 + scale * 10;
+      const obstacleLane = obstacleLaneAt(obstacle);
+      const obstacleOffset = obstacleLane * obstacleRoad.width * .43;
+      const hitDepth = obstacle.kind === "snowball" ? 18 + scale * 14 : 12 + scale * 10;
       const hitWidth = obstacle.hitWidth * obstacle.radius * obstacleRoad.width + 16 * clamp(width / 1000, .72, 1.12);
 
       if (!obstacle.passed && Math.abs(diff) < hitDepth && Math.abs(playerOffset - obstacleOffset) < hitWidth) {
@@ -1126,15 +1206,18 @@
         const pointsLost = Math.min(score, collisionPenalty);
         score -= pointsLost;
         ui.score.textContent = String(score).padStart(5, "0");
-        player.speed *= obstacle.kind === "barrier" ? .4 : obstacle.kind === "ice" ? .62 : .52;
+        player.speed *= obstacle.kind === "barrier" ? .4 : obstacle.kind === "ice" ? .62 : obstacle.kind === "snowball" ? .48 : .52;
         if (obstacle.kind === "ice") {
           player.traction = Math.min(player.traction, 24);
-          player.lateralVelocity += player.x < obstacle.x ? -.22 : .22;
+          player.lateralVelocity += player.x < obstacleLane ? -.22 : .22;
+        } else if (obstacle.kind === "snowball") {
+          player.lateralVelocity += player.x < obstacleLane ? -.34 : .34;
         }
         hitFlash = .32;
         const obstacleName = obstacle.kind === "barrier"
           ? "WOODEN BARRIER!"
-          : obstacle.kind === "ice" ? "ICE BLOCK HIT!" : "ROCK COLLISION!";
+          : obstacle.kind === "ice" ? "ICE BLOCK HIT!"
+            : obstacle.kind === "snowball" ? "ROLLING SNOWBALL!" : "ROCK COLLISION!";
         announce(`${obstacleName} ${pointsLost ? `-${pointsLost} PTS` : "SCORE AT ZERO"}`);
       }
       if (diff < -hitDepth) obstacle.passed = true;
