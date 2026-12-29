@@ -26,7 +26,7 @@
   const courseLength = 5200;
   const maxSpeed = 360;
   const riders = [
-    { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, lateralVelocity: 0, lean: 0, traction: 100 },
+    { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100, steering: 0, yawRate: 0, heading: 0, lateralVelocity: 0, slide: 0, traction: 100 },
     { name: "NOVA", color: "#f6d34a", x: -.22, progress: 0, speed: 0, boost: 0 },
     { name: "FROST", color: "#59bfff", x: .21, progress: 0, speed: 0, boost: 0 },
     { name: "ACE", color: "#bb8bff", x: .43, progress: 0, speed: 0, boost: 0 },
@@ -73,8 +73,10 @@
       rider.x = [0, -.22, .21, .43][index];
       rider.boost = index === 0 ? 100 : 0;
       rider.steering = 0;
+      rider.yawRate = 0;
+      rider.heading = 0;
       rider.lateralVelocity = 0;
-      rider.lean = 0;
+      rider.slide = 0;
       rider.traction = 100;
     });
     for (let i = 0; i < 38; i++) {
@@ -439,15 +441,25 @@
     }
   }
 
-  function drawSnowmobile(x, y, scale, color, lean, isPlayer) {
+  function drawSnowmobile(x, y, scale, color, heading, isPlayer, slide, slideDirection) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(lean);
+    ctx.rotate(heading);
     ctx.scale(scale, scale);
     ctx.fillStyle = "rgba(24,48,59,.3)";
     ctx.beginPath();
     ctx.ellipse(1, 14, 22, 37, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (isPlayer && slide > .1) {
+      ctx.globalAlpha = Math.min(.55, slide * .75);
+      ctx.fillStyle = "#f8fdff";
+      ctx.beginPath();
+      ctx.ellipse(-slideDirection * 15, 28, 4 + slide * 5, 3 + slide * 2, 0, 0, Math.PI * 2);
+      ctx.ellipse(-slideDirection * 21, 34, 3 + slide * 4, 2 + slide * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
 
     // Twin front skis and suspension.
     [-1, 1].forEach((side) => {
@@ -663,8 +675,10 @@
         : road.center + rider.x * road.width * .43;
       const y = rider.player ? height * .79 : road.y - 9 * road.t;
       const scale = rider.player ? clamp(width / 1000, .72, 1.12) : clamp(.22 + road.t * .75, .24, .86);
-      const lean = rider.player ? rider.lean : 0;
-      drawSnowmobile(x, y, scale, rider.color, lean, rider.player);
+      const heading = rider.player ? rider.heading : 0;
+      const slide = rider.player ? rider.slide : 0;
+      const slideDirection = rider.player ? Math.sign(rider.lateralVelocity) : 0;
+      drawSnowmobile(x, y, scale, rider.color, heading, rider.player, slide, slideDirection);
       if (!rider.player && road.t > .23) {
         ctx.fillStyle = "rgba(17,45,56,.7)";
         ctx.font = `600 ${Math.max(8, 9 * road.t)}px "DM Mono", monospace`;
@@ -688,9 +702,12 @@
     player.traction += (targetTraction - player.traction) * Math.min(1, dt * (targetTraction < player.traction ? 7 : 3));
     const grip = player.traction / 100;
 
-    player.speed += (accelerating ? 190 : 0) * dt;
-    if (!accelerating) player.speed -= (20 + player.speed * .09) * dt;
-    if (braking) player.speed -= (260 + player.speed * .24) * dt;
+    const throttleRatio = player.speed / maxSpeed;
+    const throttleForce = accelerating ? 205 * (1 - throttleRatio * .28) : 0;
+    const rollingFriction = 12 + player.speed * .045;
+    const airDrag = throttleRatio * throttleRatio * 22;
+    player.speed += (throttleForce - rollingFriction - airDrag) * dt;
+    if (braking) player.speed -= (190 + player.speed * .14) * (.45 + grip * .55) * dt;
     if (boosting) {
       player.speed += 155 * dt;
       player.boost = Math.max(0, player.boost - 35 * dt);
@@ -698,13 +715,22 @@
       player.boost = Math.min(100, player.boost + 7 * dt);
     }
     player.speed = clamp(player.speed, 0, maxSpeed + (boosting ? 90 : 0));
+    const speedRatio = player.speed / maxSpeed;
     const steeringInput = (right ? 1 : 0) - (left ? 1 : 0);
-    player.steering += (steeringInput - player.steering) * Math.min(1, dt * (steeringInput ? 3 + grip * 5 : 1.2 + grip * 3));
-    const turnSpeed = player.steering * (.48 + player.speed / 430) * (.55 + grip * .45);
-    player.lateralVelocity += (turnSpeed - player.lateralVelocity) * Math.min(1, dt * (1.2 + grip * 7));
+    player.steering += (steeringInput - player.steering) * Math.min(1, dt * (steeringInput ? 3 + grip * 5 : 1 + grip * 4));
+    const steeringAuthority = .25 + grip * .75;
+    const targetYawRate = player.steering * (.1 + speedRatio * .48) * steeringAuthority;
+    player.yawRate += (targetYawRate - player.yawRate) * Math.min(1, dt * (2 + grip * 5));
+    player.heading = clamp(
+      (player.heading + player.yawRate * dt) * Math.exp(-(.45 + grip * 2) * dt),
+      -.65,
+      .65
+    );
+    const targetLateralVelocity = Math.sin(player.heading) * (.4 + speedRatio * 1.5);
+    player.lateralVelocity += (targetLateralVelocity - player.lateralVelocity) * Math.min(1, dt * (.5 + grip * 7.5));
     player.x += player.lateralVelocity * dt;
     player.x = clamp(player.x, -.95, .95);
-    player.lean += (player.lateralVelocity * .2 - player.lean) * Math.min(1, dt * 8);
+    player.slide = clamp(Math.abs(player.lateralVelocity) * (1 - grip * .6), 0, 1);
     player.progress += player.speed * dt;
     cameraProgress = player.progress;
     roadOffset += player.speed * dt;
@@ -739,7 +765,9 @@
     ui.traction.textContent = `${Math.round(player.traction)}%`;
     ui.tractionProgress.style.width = `${player.traction}%`;
     ui.tractionProgress.classList.toggle("is-low", surface === "ICE");
-    ui.surfaceLabel.textContent = surface === "ICE" ? "ICE · LOW GRIP" : "POWDER · HIGH GRIP";
+    ui.surfaceLabel.textContent = surface === "ICE"
+      ? "ICE · LOW GRIP"
+      : player.traction < 94 ? "POWDER · GRIP RETURNING" : "POWDER · HIGH GRIP";
     if (elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
     if (player.progress >= courseLength) finishRace(position);
   }
