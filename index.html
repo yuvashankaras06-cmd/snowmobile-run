@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071725">
+  <title>Powder Run — Snowmobile Racing</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="Powder Run snowmobile racing game">
+    <canvas id="game" aria-label="Snowmobile racing game. Use arrow keys or WASD to steer and accelerate."></canvas>
+
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Powder Run home">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span>POWDER<span class="brand-light">RUN</span></span>
+      </a>
+      <div class="race-label"><span class="live-dot"></span> ARCTIC CIRCUIT <span class="label-divider">/</span> RACE 01</div>
+      <button class="sound-button" id="soundButton" type="button" aria-label="Toggle sound" title="Toggle sound">♫</button>
+    </header>
+
+    <section class="race-hud" aria-live="polite">
+      <div class="hud-card position-card">
+        <span class="hud-caption">POSITION</span>
+        <strong id="position">1<small>ST</small></strong>
+        <span class="hud-sub" id="fieldCount">OF 4 RIDERS</span>
+      </div>
+      <div class="hud-card lap-card">
+        <span class="hud-caption">LAP</span>
+        <strong>01<small> / 01</small></strong>
+        <div class="lap-track"><span id="lapProgress"></span></div>
+      </div>
+      <div class="hud-card speed-card">
+        <span class="hud-caption">SPEED</span>
+        <div class="speed-readout"><strong id="speed">00</strong><span>KM/H</span></div>
+        <div class="speed-track"><span id="speedProgress"></span></div>
+      </div>
+      <div class="hud-card time-card">
+        <span class="hud-caption">RACE TIME</span>
+        <strong id="timer">00:00.0</strong>
+        <span class="hud-sub">BEST <b id="bestTime">—</b></span>
+      </div>
+    </section>
+
+    <div class="course-note"><span class="note-icon">❄</span><span id="courseMessage">THE MOUNTAIN IS YOURS</span></div>
+
+    <section class="start-panel" id="startPanel">
+      <div class="panel-kicker">FRESH TRACKS. FAST LINES.</div>
+      <h1>OWN THE<br><span>DOWNHILL.</span></h1>
+      <p>Thread the pines, find your line, and leave the pack in your tracks.</p>
+      <button class="primary-button" id="startButton" type="button">START YOUR RUN <span>↗</span></button>
+      <div class="key-hint"><kbd>←</kbd><kbd>→</kbd> STEER <i></i> <kbd>↑</kbd> ACCELERATE <i></i> <kbd>SPACE</kbd> BOOST</div>
+    </section>
+
+    <div class="finish-panel" id="finishPanel" hidden>
+      <div class="panel-kicker">RUN COMPLETE</div>
+      <h2 id="finishTitle">FIRST PLACE.</h2>
+      <p id="finishCopy">The mountain knows your name.</p>
+      <button class="primary-button" id="restartButton" type="button">RACE AGAIN <span>↻</span></button>
+    </div>
+
+    <div class="boost-meter" aria-label="Boost meter">
+      <span class="boost-label">BOOST</span>
+      <div class="boost-track"><span id="boostProgress"></span></div>
+      <span class="boost-hint">SPACE</span>
+    </div>
+
+    <div class="mobile-controls" aria-label="Touch controls">
+      <button type="button" class="control-button steer-control" data-control="left" aria-label="Steer left">←</button>
+      <button type="button" class="control-button boost-control" data-control="boost" aria-label="Boost">BOOST</button>
+      <button type="button" class="control-button steer-control" data-control="right" aria-label="Steer right">→</button>
+    </div>
+
+    <footer class="bottom-bar">
+      <span>HIGH ALPINE <b>•</b> FRESH POWDER <b>•</b> NO LIMITS</span>
+      <span class="weather"><span>❄</span> −12° <i></i> WIND 08 KM/H</span>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

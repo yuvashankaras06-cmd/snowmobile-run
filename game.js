@@ -1,0 +1,550 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const ui = {
+    position: document.getElementById("position"),
+    fieldCount: document.getElementById("fieldCount"),
+    speed: document.getElementById("speed"),
+    timer: document.getElementById("timer"),
+    bestTime: document.getElementById("bestTime"),
+    lapProgress: document.getElementById("lapProgress"),
+    speedProgress: document.getElementById("speedProgress"),
+    boostProgress: document.getElementById("boostProgress"),
+    message: document.getElementById("courseMessage"),
+    startPanel: document.getElementById("startPanel"),
+    finishPanel: document.getElementById("finishPanel"),
+    finishTitle: document.getElementById("finishTitle"),
+    finishCopy: document.getElementById("finishCopy"),
+  };
+
+  const keys = new Set();
+  const courseLength = 5200;
+  const maxSpeed = 360;
+  const riders = [
+    { name: "YOU", color: "#ff7651", player: true, x: 0, progress: 0, speed: 0, boost: 100 },
+    { name: "NOVA", color: "#f6d34a", x: -.22, progress: 0, speed: 0, boost: 0 },
+    { name: "FROST", color: "#59bfff", x: .21, progress: 0, speed: 0, boost: 0 },
+    { name: "ACE", color: "#bb8bff", x: .43, progress: 0, speed: 0, boost: 0 },
+  ];
+  const obstacles = [];
+  const flakes = [];
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let lastFrame = 0;
+  let elapsed = 0;
+  let gameState = "ready";
+  let cameraProgress = 0;
+  let roadOffset = 0;
+  let soundOn = false;
+  let audioContext = null;
+  let hitFlash = 0;
+
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    flakes.length = 0;
+    for (let i = 0; i < Math.max(55, Math.floor(width * height / 9500)); i++) {
+      flakes.push({ x: rand(0, width), y: rand(0, height), r: rand(.7, 2), drift: rand(-10, 10), fall: rand(18, 55), alpha: rand(.18, .65) });
+    }
+  }
+
+  function reset() {
+    elapsed = 0;
+    cameraProgress = 0;
+    roadOffset = 0;
+    hitFlash = 0;
+    obstacles.length = 0;
+    riders.forEach((rider, index) => {
+      rider.progress = 0;
+      rider.speed = 0;
+      rider.x = [0, -.22, .21, .43][index];
+      rider.boost = index === 0 ? 100 : 0;
+    });
+    for (let i = 0; i < 38; i++) {
+      obstacles.push({
+        progress: 180 + i * 135 + rand(-45, 45),
+        x: rand(-.88, .88),
+        kind: Math.random() > .72 ? "rock" : "tree",
+        radius: rand(.78, 1.18),
+        passed: false,
+      });
+    }
+    ui.startPanel.classList.add("is-hidden");
+    ui.finishPanel.hidden = true;
+    gameState = "racing";
+    ui.message.textContent = "FIND YOUR LINE";
+  }
+
+  function trackCurve(progress) {
+    return Math.sin(progress / 720) * .26 + Math.sin(progress / 1510 + 1.3) * .22 + Math.sin(progress / 370 + .8) * .055;
+  }
+
+  function roadAt(progress) {
+    const horizon = height * .29;
+    const bottom = height + 55;
+    const t = clamp((progress - cameraProgress + 250) / 1100, 0, 1.25);
+    const perspective = Math.max(0, t);
+    const widthAt = Math.min(width * .76, width * (.055 + perspective * .36));
+    const center = width * .5 + trackCurve(progress) * width * .57 * Math.min(1, perspective + .15);
+    const y = horizon + (bottom - horizon) * perspective;
+    return { center, width: widthAt, y, horizon, bottom, t: perspective };
+  }
+
+  function paintBackground(dt) {
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#94c5dc");
+    sky.addColorStop(.29, "#d9eff8");
+    sky.addColorStop(.3, "#effaff");
+    sky.addColorStop(1, "#c5e3ef");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    const sun = ctx.createRadialGradient(width * .78, height * .18, 5, width * .78, height * .18, width * .25);
+    sun.addColorStop(0, "rgba(255,255,255,.76)");
+    sun.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = sun;
+    ctx.fillRect(width * .5, 0, width * .5, height * .5);
+
+    drawMountain(width * .13, height * .29, width * .35, height * .31, "#abcbd9", "#e7f6fb");
+    drawMountain(width * .56, height * .30, width * .42, height * .39, "#a9c9d7", "#e8f7fc");
+    drawMountain(width * .78, height * .32, width * .3, height * .25, "#c0dce6", "#f0fbff");
+
+    ctx.fillStyle = "#719c9a";
+    ctx.beginPath();
+    ctx.moveTo(0, height * .3);
+    for (let x = 0; x <= width + 20; x += 16) {
+      const y = height * .32 + Math.sin(x * .016) * height * .025 + Math.sin(x * .04 + 2) * height * .012;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(width, height * .58);
+    ctx.lineTo(0, height * .58);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#f4fbfc";
+    ctx.fillRect(0, height * .32, width, height);
+    drawForest();
+    drawRoad();
+    flakes.forEach((flake) => {
+      flake.x += flake.drift * dt;
+      flake.y += flake.fall * dt * (gameState === "racing" ? 1.8 : 1);
+      if (flake.y > height) { flake.y = -4; flake.x = rand(0, width); }
+      if (flake.x < 0) flake.x = width;
+      if (flake.x > width) flake.x = 0;
+      ctx.globalAlpha = flake.alpha;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMountain(cx, base, peakWidth, peakHeight, color, snowColor) {
+    const peakX = cx + Math.sin(cx * .017) * peakWidth * .08;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx - peakWidth * .62, base);
+    ctx.lineTo(peakX, base - peakHeight);
+    ctx.lineTo(cx + peakWidth * .61, base);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = snowColor;
+    ctx.beginPath();
+    ctx.moveTo(peakX, base - peakHeight);
+    ctx.lineTo(peakX - peakWidth * .17, base - peakHeight * .57);
+    ctx.lineTo(peakX - peakWidth * .02, base - peakHeight * .64);
+    ctx.lineTo(peakX + peakWidth * .08, base - peakHeight * .44);
+    ctx.lineTo(peakX + peakWidth * .23, base - peakHeight * .56);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawPine(x, y, size, tint, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "#624d42";
+    ctx.fillRect(x - size * .055, y - size * .22, size * .11, size * .3);
+    ctx.fillStyle = tint;
+    for (let i = 0; i < 3; i++) {
+      const top = y - size * (.95 - i * .25);
+      const half = size * (.31 + i * .055);
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x - half, y - size * (.34 - i * .02));
+      ctx.lineTo(x + half, y - size * (.34 - i * .02));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(245,253,255,.85)";
+    ctx.beginPath();
+    ctx.moveTo(x, y - size * .95);
+    ctx.lineTo(x - size * .12, y - size * .73);
+    ctx.lineTo(x - size * .02, y - size * .77);
+    ctx.lineTo(x + size * .08, y - size * .67);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawForest() {
+    const spacing = 105;
+    const base = height * .34;
+    for (let i = 0; i < Math.ceil(height / spacing) + 4; i++) {
+      const distance = i * spacing + ((roadOffset * .48) % spacing);
+      const y = base + distance;
+      const progress = cameraProgress + (distance / Math.max(1, height)) * 1100 - 80;
+      const road = roadAt(progress);
+      const scale = .38 + (distance / height) * .95;
+      const offset = 28 + scale * 18;
+      drawPine(road.center - road.width / 2 - offset - scale * 22, y, 55 * scale, "#294e4b", .95);
+      drawPine(road.center + road.width / 2 + offset + scale * 22, y, 61 * scale, "#315653", .92);
+      if (i % 2 === 0) {
+        drawPine(road.center - road.width / 2 - offset - scale * 70, y + 18, 45 * scale, "#66857a", .8);
+        drawPine(road.center + road.width / 2 + offset + scale * 77, y + 22, 47 * scale, "#66857a", .8);
+      }
+    }
+  }
+
+  function drawRoad() {
+    const points = [];
+    const count = 36;
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const progress = cameraProgress - 250 + t * 1100;
+      const road = roadAt(progress);
+      points.push(road);
+    }
+    const drawStrip = (side, factor, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      points.forEach((p, index) => {
+        const x = p.center + side * p.width * factor;
+        if (index === 0) ctx.moveTo(x, p.y);
+        else ctx.lineTo(x, p.y);
+      });
+      for (let index = points.length - 1; index >= 0; index--) {
+        const p = points[index];
+        ctx.lineTo(p.center + side * p.width * (factor - .022), p.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawStrip(1, .5, "#91b9c6");
+    drawStrip(-1, .5, "#91b9c6");
+    ctx.fillStyle = "#edf8fb";
+    ctx.beginPath();
+    points.forEach((p, index) => {
+      if (index === 0) ctx.moveTo(p.center - p.width / 2, p.y);
+      else ctx.lineTo(p.center - p.width / 2, p.y);
+    });
+    points.slice().reverse().forEach((p) => ctx.lineTo(p.center + p.width / 2, p.y));
+    ctx.closePath();
+    ctx.fill();
+
+    for (let i = 0; i < 18; i++) {
+      const progress = cameraProgress - 230 + i * 72 + ((roadOffset * .7) % 72);
+      const road = roadAt(progress);
+      if (road.t < .12) continue;
+      const markerHeight = 2 + road.t * 8;
+      ctx.fillStyle = "rgba(116,162,177,.23)";
+      ctx.fillRect(road.center - markerHeight * 6, road.y, markerHeight * 12, markerHeight);
+    }
+  }
+
+  function drawSnowmobile(x, y, scale, color, lean, isPlayer) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(lean);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "rgba(34,65,76,.24)";
+    ctx.beginPath();
+    ctx.ellipse(1, 18, 17, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#233f4b";
+    roundedRect(-15, 7, 30, 11, 6);
+    ctx.fill();
+    ctx.fillStyle = "#d7f0fa";
+    roundedRect(-12, 9, 24, 5, 3);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -25);
+    ctx.lineTo(8, -8);
+    ctx.lineTo(7, 9);
+    ctx.lineTo(0, 15);
+    ctx.lineTo(-7, 9);
+    ctx.lineTo(-8, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = isPlayer ? "#f8fcff" : "rgba(248,252,255,.86)";
+    ctx.beginPath();
+    ctx.moveTo(-6, -12);
+    ctx.lineTo(0, -22);
+    ctx.lineTo(6, -12);
+    ctx.lineTo(4, -4);
+    ctx.lineTo(-4, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#19333d";
+    roundedRect(-5, -9, 10, 11, 4);
+    ctx.fill();
+    ctx.strokeStyle = "#182f3a";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-13, -5);
+    ctx.lineTo(13, -5);
+    ctx.stroke();
+    ctx.strokeStyle = "#e5f6fc";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-15, -7);
+    ctx.lineTo(-10, -5);
+    ctx.moveTo(15, -7);
+    ctx.lineTo(10, -5);
+    ctx.stroke();
+    if (isPlayer) {
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 4, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function roundedRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function drawObstacle(obstacle) {
+    const distance = obstacle.progress - cameraProgress;
+    if (distance < -40 || distance > 1120) return;
+    const road = roadAt(obstacle.progress);
+    const scale = clamp(road.t, .12, 1.15);
+    const x = road.center + obstacle.x * road.width * .43;
+    const y = road.y;
+    if (obstacle.kind === "tree") {
+      drawPine(x, y, 27 * scale * obstacle.radius, "#2c5651", 1);
+    } else {
+      ctx.fillStyle = "rgba(37,67,77,.2)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 3 * scale, 13 * scale, 6 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#849da4";
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2 * scale, 10 * scale, 7 * scale, -.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e6f3f6";
+      ctx.beginPath();
+      ctx.ellipse(x - 2 * scale, y - 5 * scale, 5 * scale, 3 * scale, -.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawRiders() {
+    const sorted = riders.slice().sort((a, b) => a.progress - b.progress);
+    sorted.forEach((rider) => {
+      const distance = rider.progress - cameraProgress;
+      if (!rider.player && (distance < -130 || distance > 1050)) return;
+      const road = roadAt(rider.progress);
+      const x = rider.player
+        ? width * .5 + rider.x * Math.min(width * .26, road.width * .45)
+        : road.center + rider.x * road.width * .43;
+      const y = rider.player ? height * .79 : road.y - 9 * road.t;
+      const scale = rider.player ? clamp(width / 1000, .72, 1.12) : clamp(.22 + road.t * .75, .24, .86);
+      const lean = rider.player ? (keys.has("ArrowLeft") || keys.has("a") ? -.16 : 0) + (keys.has("ArrowRight") || keys.has("d") ? .16 : 0) : 0;
+      drawSnowmobile(x, y, scale, rider.color, lean, rider.player);
+      if (!rider.player && road.t > .23) {
+        ctx.fillStyle = "rgba(17,45,56,.7)";
+        ctx.font = `600 ${Math.max(8, 9 * road.t)}px "DM Mono", monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(rider.name, x, y - 28 * scale);
+      }
+    });
+  }
+
+  function update(dt) {
+    if (gameState !== "racing") return;
+    elapsed += dt;
+    const player = riders[0];
+    const left = keys.has("ArrowLeft") || keys.has("a") || keys.has("A");
+    const right = keys.has("ArrowRight") || keys.has("d") || keys.has("D");
+    const accelerating = keys.has("ArrowUp") || keys.has("w") || keys.has("W");
+    const braking = keys.has("ArrowDown") || keys.has("s") || keys.has("S");
+    const boosting = keys.has(" ") && player.boost > 0;
+    const curve = trackCurve(player.progress);
+
+    player.speed += (accelerating ? 160 : 87) * dt;
+    if (braking) player.speed -= 220 * dt;
+    if (boosting) {
+      player.speed += 155 * dt;
+      player.boost = Math.max(0, player.boost - 35 * dt);
+    } else {
+      player.boost = Math.min(100, player.boost + 7 * dt);
+    }
+    player.speed = clamp(player.speed, 0, maxSpeed + (boosting ? 90 : 0));
+    player.x += ((right ? 1 : 0) - (left ? 1 : 0)) * dt * (1.15 + player.speed / 260);
+    player.x = clamp(player.x, -.95, .95);
+    player.progress += player.speed * dt;
+    cameraProgress = player.progress;
+    roadOffset += player.speed * dt;
+    hitFlash = Math.max(0, hitFlash - dt);
+
+    riders.slice(1).forEach((rider, index) => {
+      const target = [235, 258, 225][index] + Math.sin(elapsed * .8 + index * 2) * 18;
+      rider.speed += (target - rider.speed) * dt * .45;
+      const currentCurve = trackCurve(rider.progress);
+      rider.x += (Math.sin(elapsed * .63 + index * 2.2) * .34 + currentCurve * .4 - rider.x) * dt * .22;
+      rider.progress += rider.speed * dt;
+    });
+
+    obstacles.forEach((obstacle) => {
+      const diff = obstacle.progress - player.progress;
+      if (!obstacle.passed && diff < 24 && diff > -20 && Math.abs(player.x - obstacle.x) < .19) {
+        obstacle.passed = true;
+        player.speed *= .58;
+        hitFlash = .25;
+        ui.message.textContent = "WATCH THE LINE!";
+      }
+      if (diff < -30) obstacle.passed = true;
+    });
+
+    const position = 1 + riders.slice(1).filter((rider) => rider.progress > player.progress).length;
+    ui.position.innerHTML = `${position}<small>${position === 1 ? "ST" : position === 2 ? "ND" : position === 3 ? "RD" : "TH"}</small>`;
+    ui.speed.textContent = String(Math.round(player.speed * .58)).padStart(2, "0");
+    ui.timer.textContent = formatTime(elapsed);
+    ui.lapProgress.style.width = `${clamp((player.progress / courseLength) * 100, 0, 100)}%`;
+    ui.speedProgress.style.width = `${clamp((player.speed / (maxSpeed + 90)) * 100, 0, 100)}%`;
+    ui.boostProgress.style.width = `${player.boost}%`;
+    if (elapsed > 4 && elapsed % 8 < dt) ui.message.textContent = boosting ? "TURBO CHARGED" : "FRESH TRACKS. FAST LINES.";
+    if (player.progress >= courseLength) finishRace(position);
+  }
+
+  function formatTime(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const secs = (seconds % 60).toFixed(1).padStart(4, "0");
+    return `${String(minutes).padStart(2, "0")}:${secs}`;
+  }
+
+  function finishRace(position) {
+    gameState = "finished";
+    const title = position === 1 ? "FIRST PLACE." : `${position}${position === 2 ? "ND" : position === 3 ? "RD" : "TH"} PLACE.`;
+    ui.finishTitle.textContent = title;
+    ui.finishCopy.textContent = `You crossed the line in ${formatTime(elapsed)}. ${position === 1 ? "The mountain knows your name." : "There's always another run."}`;
+    ui.finishPanel.hidden = false;
+    ui.message.textContent = "FINISH LINE";
+    try {
+      const best = Number(localStorage.getItem("powderRunBest"));
+      if (!best || elapsed < best) {
+        localStorage.setItem("powderRunBest", String(elapsed));
+        ui.bestTime.textContent = formatTime(elapsed);
+      }
+    } catch (error) {
+      ui.bestTime.textContent = "—";
+    }
+  }
+
+  function draw(dt) {
+    paintBackground(dt);
+    obstacles.forEach(drawObstacle);
+    drawRiders();
+    if (hitFlash > 0) {
+      ctx.fillStyle = `rgba(255,118,81,${hitFlash * .45})`;
+      ctx.fillRect(0, 0, width, height);
+    }
+  }
+
+  function frame(timestamp) {
+    const dt = Math.min((timestamp - lastFrame) / 1000 || 0, .045);
+    lastFrame = timestamp;
+    update(dt);
+    draw(dt);
+    requestAnimationFrame(frame);
+  }
+
+  function playBeep() {
+    if (!soundOn) return;
+    try {
+      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 660;
+      gain.gain.setValueAtTime(.0001, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.06, audioContext.currentTime + .015);
+      gain.gain.exponentialRampToValueAtTime(.0001, audioContext.currentTime + .18);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + .2);
+    } catch (error) {
+      soundOn = false;
+      document.getElementById("soundButton").classList.add("is-muted");
+    }
+  }
+
+  function start() {
+    playBeep();
+    reset();
+  }
+
+  window.addEventListener("resize", resize);
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(key)) event.preventDefault();
+    keys.add(key);
+    if ((key === "Enter" || key === " ") && gameState !== "racing") start();
+  });
+  window.addEventListener("keyup", (event) => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    keys.delete(key);
+  });
+  window.addEventListener("blur", () => keys.clear());
+  document.getElementById("startButton").addEventListener("click", start);
+  document.getElementById("restartButton").addEventListener("click", start);
+  document.getElementById("soundButton").addEventListener("click", (event) => {
+    soundOn = !soundOn;
+    event.currentTarget.classList.toggle("is-muted", !soundOn);
+    if (soundOn) playBeep();
+  });
+
+  document.querySelectorAll("[data-control]").forEach((button) => {
+    const control = button.dataset.control;
+    const key = control === "left" ? "ArrowLeft" : control === "right" ? "ArrowRight" : " ";
+    const press = (event) => {
+      event.preventDefault();
+      if (gameState !== "racing" && control === "boost") start();
+      keys.add(key);
+      button.classList.add("is-pressed");
+    };
+    const release = (event) => {
+      event.preventDefault();
+      keys.delete(key);
+      button.classList.remove("is-pressed");
+    };
+    button.addEventListener("pointerdown", press);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("pointerleave", release);
+  });
+
+  try {
+    const best = Number(localStorage.getItem("powderRunBest"));
+    if (best > 0) ui.bestTime.textContent = formatTime(best);
+  } catch (error) {
+    ui.bestTime.textContent = "—";
+  }
+  resize();
+  requestAnimationFrame(frame);
+})();
